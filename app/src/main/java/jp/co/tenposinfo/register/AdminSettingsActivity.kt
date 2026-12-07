@@ -15,6 +15,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -145,11 +148,7 @@ private fun AdminSettingsApp(onClose: () -> Unit) {
                 AdminScreen.MENU -> AdminMenuScreen(
                     operatorCount = store.listOperators().count { it.enabled },
                     printer = store.loadPrinterConfiguration(),
-                    auditCount = store.auditCount(),
-                    lastBackupAt = AutoBackupStatusStore(context.applicationContext).load().lastCompletedAt,
                     backupHasError = AutoBackupStatusStore(context.applicationContext).load().lastError != null,
-                    driveSyncAt = GoogleDriveDirectUploadStatusStore(context.applicationContext).load().lastCompletedAt,
-                    driveSyncRunning = GoogleDriveDirectUploadStatusStore(context.applicationContext).load().running,
                     driveSyncHasError = GoogleDriveDirectUploadStatusStore(context.applicationContext).load().let {
                         it.blockedCategory != null || it.permanentFailureCount > 0
                     },
@@ -183,6 +182,7 @@ private fun AdminSettingsApp(onClose: () -> Unit) {
                             android.widget.Toast.makeText(context, "障害レポートを開けませんでした", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     },
+                    onAppUpdate = { context.startActivity(Intent(context, AppDistributionUpdateActivityV146::class.java)) },
                     onDataProtection = { context.startActivity(Intent(context, DataProtectionActivity::class.java)) },
                     onSync = { context.startActivity(Intent(context, SyncSettingsActivity::class.java)) },
                     onSecurity = { screen = AdminScreen.SECURITY },
@@ -275,11 +275,7 @@ private fun AdminUnlockScreen(
 private fun AdminMenuScreen(
     operatorCount: Int,
     printer: PrinterConfiguration,
-    auditCount: Long,
-    lastBackupAt: Long?,
     backupHasError: Boolean,
-    driveSyncAt: Long?,
-    driveSyncRunning: Boolean,
     driveSyncHasError: Boolean,
     actorName: String,
     onInitialReleaseSettings: () -> Unit,
@@ -291,6 +287,7 @@ private fun AdminMenuScreen(
     onCustomerDisplay: () -> Unit,
     onPrinterTools: () -> Unit,
     onCrashReport: () -> Unit,
+    onAppUpdate: () -> Unit,
     onDataProtection: () -> Unit,
     onSync: () -> Unit,
     onSecurity: () -> Unit,
@@ -299,13 +296,25 @@ private fun AdminMenuScreen(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
-    var query by remember { mutableStateOf("") }
-    val settingIssueCount = listOf(
-        operatorCount <= 0,
-        !printer.usable,
-        backupHasError,
-        driveSyncHasError,
-    ).count { it }
+    var query by rememberSaveable { mutableStateOf("") }
+    var showOther by rememberSaveable { mutableStateOf(false) }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
+    fun backToSettingsHome() {
+        if (showSearch) {
+            query = ""
+            showSearch = false
+        } else {
+            showOther = false
+        }
+    }
+    BackHandler(enabled = showOther || showSearch) { backToSettingsHome() }
+    val settingIssues = listOfNotNull(
+        if (operatorCount <= 0) "担当者" else null,
+        if (printer.enabled && !printer.usable) "プリンター" else null,
+        if (backupHasError) "バックアップ" else null,
+        if (driveSyncHasError) "同期" else null,
+    )
+    val settingIssueCount = settingIssues.size
 
     val dailyEntries = listOf(
         AdminMenuEntryV136(
@@ -357,6 +366,13 @@ private fun AdminMenuScreen(
             background = Color(0xFFEDEBFA),
             onClick = onCustomerDisplay,
         ),
+        AdminMenuEntryV136(
+            title = "アプリ更新",
+            description = "最新版の確認・インストール",
+            searchTerms = "アプリ 更新 バージョン APK",
+            background = AsPaleBlue,
+            onClick = onAppUpdate,
+        ),
     )
     val maintenanceEntries = listOfNotNull(
         AdminMenuEntryV136(
@@ -403,125 +419,114 @@ private fun AdminMenuScreen(
         ),
     )
 
-    val filteredDaily = dailyEntries.filter {
-        settingsMenuMatchesV136(query, it.title, it.description, it.searchTerms)
-    }
-    val filteredMaintenance = maintenanceEntries.filter {
-        settingsMenuMatchesV136(query, it.title, it.description, it.searchTerms)
+    val otherEntry = AdminMenuEntryV136(
+        title = "その他",
+        description = "",
+        searchTerms = "",
+        background = Color(0xFFE7EDF3),
+        onClick = { showOther = true },
+    )
+    val visibleEntries = when {
+        showSearch -> (dailyEntries + maintenanceEntries).filter {
+            settingsMenuMatchesV136(query, it.title, it.description, it.searchTerms)
+        }
+        showOther -> maintenanceEntries
+        else -> dailyEntries + otherEntry
     }
 
     Column(Modifier.fillMaxSize()) {
-        AsHeader("SCR-690", "各種設定", "認証：$actorName", onBack = onClose, action = {
-            OutlinedButton(
-                onClick = onLock,
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = AsNavy),
-            ) { Text("ロック", color = AsNavy) }
-        })
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
-            // 横800×480でも3列。文字倍率・高さによって縦1列へは落とさない。
-            val columns = when {
-                maxWidth < 540.dp -> 1
-                maxWidth < 1_050.dp -> 3
-                else -> 4
-            }
+        if (showOther || showSearch) {
+            AsHeader("SCR-690", if (showSearch) "設定検索" else "その他の設定", actorName,
+                onBack = { backToSettingsHome() },
+                action = {
+                    if (!showSearch) OutlinedButton(
+                        onClick = { showSearch = true },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color.Transparent, contentColor = Color.White,
+                        ),
+                        border = BorderStroke(1.dp, Color.White),
+                    ) { Text("検索", color = Color.White) }
+                },
+            )
+        } else {
+            AsHeader("SCR-690", "各種設定", actorName, onBack = onClose, action = {
+                OutlinedButton(
+                    onClick = onLock,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Transparent, contentColor = Color.White,
+                    ),
+                    border = BorderStroke(1.dp, Color.White),
+                ) { Text("ロック", color = Color.White) }
+            })
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(10.dp)) {
+            val columns = SettingsHomeLayoutV198.columns(maxWidth.value)
+            val tileHeight = SettingsHomeLayoutV198.tileHeight(maxHeight.value, columns).dp
             Column(Modifier.fillMaxSize()) {
-                if (settingIssueCount > 0 || driveSyncHasError || backupHasError) {
+                if (settingIssueCount > 0 && !showSearch) {
                     Text(
-                        "設定異常：${settingIssueCount}件。バックアップ・同期・機器設定を確認してください。",
+                        "要確認：" + settingIssues.joinToString("・"),
                         color = AsDanger,
                         fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = 6.dp),
                     )
-                    Spacer(Modifier.height(6.dp))
                 }
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it.take(40) },
-                    label = { Text("設定を検索") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(10.dp))
+                if (showSearch) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it.take(40) },
+                        label = { Text("設定を検索") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (filteredDaily.isNotEmpty()) {
-                        item {
-                            AsSettingsSectionHeaderV136(
-                                title = "日常設定",
-                                description = "店舗運用で日常的に使う設定",
-                            )
-                        }
-                        items(filteredDaily.chunked(columns)) { rowEntries ->
-                            Row(
-                                Modifier.fillMaxWidth().height(104.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                rowEntries.forEach { entry ->
-                                    AsMenuTile(
-                                        entry.title,
-                                        entry.description,
-                                        entry.background,
-                                        Modifier.weight(1f),
-                                        entry.onClick,
-                                    )
-                                }
-                                repeat(columns - rowEntries.size) {
-                                    Spacer(Modifier.weight(1f))
-                                }
+                    items(visibleEntries.chunked(columns)) { rowEntries ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = tileHeight).height(tileHeight),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            rowEntries.forEach { entry ->
+                                AsMenuTile(
+                                    entry.title,
+                                    entry.description,
+                                    entry.background,
+                                    Modifier.weight(1f),
+                                    entry.onClick,
+                                )
+                            }
+                            repeat(columns - rowEntries.size) {
+                                Spacer(Modifier.weight(1f))
                             }
                         }
                     }
-
-                    if (filteredMaintenance.isNotEmpty()) {
+                    if (visibleEntries.isEmpty()) {
                         item {
-                            AsSettingsSectionHeaderV136(
-                                title = "保守・診断・データ",
-                                description = "バックアップ、同期、監査、診断など管理・保守向け",
-                            )
-                        }
-                        items(filteredMaintenance.chunked(columns)) { rowEntries ->
-                            Row(
-                                Modifier.fillMaxWidth().height(104.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                rowEntries.forEach { entry ->
-                                    AsMenuTile(
-                                        entry.title,
-                                        entry.description,
-                                        entry.background,
-                                        Modifier.weight(1f),
-                                        entry.onClick,
-                                    )
-                                }
-                                repeat(columns - rowEntries.size) {
-                                    Spacer(Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
-
-                    if (filteredDaily.isEmpty() && filteredMaintenance.isEmpty()) {
-                        item {
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = Color.White),
-                                border = BorderStroke(1.dp, AsBorder),
-                            ) {
-                                Column(
-                                    Modifier.fillMaxWidth().padding(24.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Text("該当する設定はありません", fontWeight = FontWeight.Bold, color = AsNavy)
-                                    Spacer(Modifier.height(6.dp))
-                                    Text("別の設定名・機能名で検索してください", color = Color.Gray)
-                                }
-                            }
+                            Text("該当する設定はありません", modifier = Modifier.padding(16.dp), color = AsNavy)
                         }
                     }
                 }
             }
-
         }
+    }
+}
+
+internal object SettingsHomeLayoutV198 {
+    fun columns(widthDp: Float): Int = when {
+        widthDp < 420f -> 1
+        widthDp < 600f -> 2
+        else -> 3
+    }
+
+    // 9 home tiles. Fit three rows when possible, otherwise scroll with
+    // accessible touch targets. Width, not IME height, determines columns.
+    fun tileHeight(heightDp: Float, columns: Int): Float {
+        val rows = (9 + columns - 1) / columns
+        return ((heightDp - (rows - 1) * 8f - 12f) / rows).coerceIn(64f, 112f)
     }
 }
 
@@ -529,13 +534,6 @@ internal fun settingsMenuMatchesV136(query: String, vararg texts: String): Boole
     val normalized = query.trim().lowercase(Locale.JAPAN)
     if (normalized.isBlank()) return true
     return texts.any { it.lowercase(Locale.JAPAN).contains(normalized) }
-}
-
-@Composable
-private fun AsSettingsSectionHeaderV136(title: String, description: String) {
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp)) {
-        Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = AsNavy)
-    }
 }
 
 @Composable
@@ -1433,7 +1431,7 @@ private fun AsMenuTile(title: String, description: String, background: Color, mo
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = AsNavy)
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = AsNavy, textAlign = TextAlign.Center)
         }
     }
 }

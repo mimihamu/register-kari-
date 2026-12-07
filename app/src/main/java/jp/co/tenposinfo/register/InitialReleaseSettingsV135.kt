@@ -441,10 +441,10 @@ class InitialReleaseSettingsActivityV135 : ComponentActivity() {
 }
 
 private enum class InitialReleaseScreenV135(val id: String, val label: String) {
-    STORE("SCR-691", "店舗基本"),
+    STORE("SCR-691", "店舗情報"),
     SALES("SCR-692", "販売操作"),
     BUSINESS("SCR-693", "営業日・精算"),
-    DEVICE("SCR-694", "端末・アプリ"),
+    DEVICE("SCR-694", "端末"),
     WIZARD("SCR-695", "初期設定"),
 }
 
@@ -457,7 +457,10 @@ private fun InitialReleaseSettingsAppV135(actor: String, onClose: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             RegisterTopBarV141(title = screen.label + "設定", onBack = onClose)
             Row(Modifier.weight(1f).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.width(210.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    Modifier.width(168.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     InitialReleaseScreenV135.entries.forEach { item ->
                         val selected = item == screen
                         if (selected) {
@@ -499,7 +502,6 @@ private fun StoreBasicScreenV135(store: InitialReleaseSettingsStoreV135, actor: 
     var showAdvanced by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().padding(18.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("店舗情報・適格請求書・店名スタンプ", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = IrNavy)
         SettingTextFieldV135("店舗コード", value.storeCode, { value = value.copy(storeCode = it) }, "初回確定後は変更不可")
         SettingTextFieldV135("店舗名", value.storeName, { value = value.copy(storeName = it) })
         SettingTextFieldV135("支店名", value.branchName, { value = value.copy(branchName = it) })
@@ -533,7 +535,6 @@ private fun SalesOperationScreenV135(store: InitialReleaseSettingsStoreV135, act
     var showAdvanced by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().padding(18.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("置数・行統合・訂正・値引・会計完了動作", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = IrNavy)
         EnumCycleRowV135("置数方式", value.quantityInputMode) { value = value.copy(quantityInputMode = it) }
         BoolRowV135("同一商品を行統合", value.mergeSameItem) { value = value.copy(mergeSameItem = it) }
         BoolRowV135("リピートキー", value.repeatKeyEnabled) { value = value.copy(repeatKeyEnabled = it) }
@@ -568,7 +569,6 @@ private fun BusinessSettingsScreenV135(store: InitialReleaseSettingsStoreV135, a
     var showAdvanced by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().padding(18.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("伝票・営業日・点検精算", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = IrNavy)
         BoolRowV135("伝票番号自動採番", value.checkAutoNumber) { value = value.copy(checkAutoNumber = it) }
         EnumCycleRowV135("営業日決定", value.businessDateMode) { value = value.copy(businessDateMode = it) }
         BoolRowV135("Z精算後の自動バックアップ", value.autoBackupAfterSettlement) { value = value.copy(autoBackupAfterSettlement = it) }
@@ -603,7 +603,6 @@ private fun DeviceSettingsScreenV135(store: InitialReleaseSettingsStoreV135, act
     var message by remember { mutableStateOf<String?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("キオスク・画面・音・更新・容量警告", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = IrNavy)
         BoolRowV135("販売中は画面を消灯しない", value.keepScreenOn) { value = value.copy(keepScreenOn = it) }
         BoolRowV135("操作音を有効", value.operationSoundEnabled) { value = value.copy(operationSoundEnabled = it) }
         BoolRowV135("更新確認を有効", value.automaticUpdateCheck) { value = value.copy(automaticUpdateCheck = it) }
