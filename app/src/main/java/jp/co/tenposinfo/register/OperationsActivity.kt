@@ -641,7 +641,7 @@ private fun BusinessDayScreen(
     onBack: () -> Unit,
 ) {
     var businessDate by remember { mutableStateOf(session?.businessDate ?: LocalDate.now().toString()) }
-    var openingCash by remember { mutableStateOf("") }
+    var openingCash by rememberSaveable { mutableStateOf("") }
     var validationMessage by remember { mutableStateOf<String?>(null) }
     @Suppress("UNUSED_VARIABLE") val refresh = revision
 
@@ -662,7 +662,7 @@ private fun BusinessDayScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    OpNumericField("開始釣銭", openingCash, { openingCash = it })
+                    RegisterOpeningCashFieldV197(value = openingCash, onValueChange = { openingCash = it })
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "同じ営業日でも、前の営業セッションがZ精算済みなら新しい営業を開始できます。",

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,7 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
@@ -152,13 +151,17 @@ private fun BusinessStartScreenV030(
     var businessDate by remember(session?.businessDate) {
         mutableStateOf(session?.businessDate ?: LocalDate.now().toString())
     }
-    var openingCash by remember { mutableStateOf("") }
+    var openingCash by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var validationMessage by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         BusinessHeaderV030(metrics)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val compact = metrics.isCompact || maxWidth < 1_050.dp || maxHeight < 560.dp
+            // The IME changes available height. Do not dispose a focused field
+            // by switching composition branches when it opens or closes.
+            val compact = OpeningCashInputPolicyV197.useCompactLayout(
+                maxWidth.value, LocalConfiguration.current.fontScale,
+            )
             if (compact) {
                 Column(
                     Modifier
@@ -202,6 +205,7 @@ private fun BusinessStartScreenV030(
                 ) {
                     BusinessControlPanelV030(
                         modifier = Modifier.weight(1.15f).fillMaxHeight(),
+                        scrollable = true,
                         session = session,
                         operatorName = operatorName,
                         businessDate = businessDate,
@@ -242,8 +246,9 @@ private fun BusinessControlPanelV030(
     onBusinessDateChange: (String) -> Unit,
     onOpeningCashChange: (String) -> Unit,
     onStart: () -> Unit,
+    scrollable: Boolean = false,
 ) {
-    BusinessPanelV030(modifier) {
+    BusinessPanelV030(modifier, scrollable = scrollable) {
         Text("現在の営業セッション", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BusinessNavyV030)
         Spacer(Modifier.height(10.dp))
         if (session == null) {
@@ -257,13 +262,9 @@ private fun BusinessControlPanelV030(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            RegisterOpeningCashFieldV197(
                 value = openingCash,
                 onValueChange = onOpeningCashChange,
-                label = { Text("開始釣銭") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
             Text(
@@ -358,6 +359,7 @@ private fun BusinessHistoryPanelV030(
 @Composable
 private fun BusinessPanelV030(
     modifier: Modifier,
+    scrollable: Boolean = false,
     content: @Composable Column.() -> Unit,
 ) {
     val metrics = rememberRegisterResponsiveMetrics()
@@ -368,7 +370,9 @@ private fun BusinessPanelV030(
         shape = RoundedCornerShape(10.dp),
     ) {
         Column(
-            Modifier.fillMaxSize().padding(metrics.cardPaddingDp.dp),
+            Modifier.fillMaxSize()
+                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(metrics.cardPaddingDp.dp),
             content = content,
         )
     }
