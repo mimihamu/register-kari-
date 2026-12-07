@@ -114,18 +114,7 @@ object OutboxObjectKey {
 
 object JournalOutboxSchema {
     fun ensureCore(db: SQLiteDatabase) {
-        db.execSQL(
-            """
-            CREATE TABLE IF NOT EXISTS sales_journal (
-                event_id TEXT PRIMARY KEY,
-                business_date TEXT NOT NULL,
-                event_type TEXT NOT NULL,
-                aggregate_id TEXT NOT NULL,
-                payload_json TEXT NOT NULL,
-                created_at INTEGER NOT NULL
-            )
-            """.trimIndent(),
-        )
+        ensureSalesJournalTable(db)
         db.execSQL(
             """
             CREATE TABLE IF NOT EXISTS sync_outbox (
@@ -205,6 +194,23 @@ object JournalOutboxSchema {
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_sync_outbox_status ON sync_outbox(status, next_attempt_at, created_at)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_sales_journal_business_date ON sales_journal(business_date, event_type, created_at)")
         OutboxDocumentV150.ensureSchema(db)
+    }
+
+    // RegisterDatabase.onOpen may run before any sync ContentProvider. The
+    // print snapshot schema only needs this table, not the outbox/runtime setup.
+    internal fun ensureSalesJournalTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS sales_journal (
+                event_id TEXT PRIMARY KEY,
+                business_date TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                aggregate_id TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
     }
 
     /** 売上確定トランザクション内から呼び、売上と同期対象を同時に確定する。 */

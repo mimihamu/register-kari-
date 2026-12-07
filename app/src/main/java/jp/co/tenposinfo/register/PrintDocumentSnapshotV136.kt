@@ -214,6 +214,9 @@ object PrintDocumentSnapshotSchemaV136 {
 
     fun ensureSale(db: SQLiteDatabase) {
         if (!SchemaMigration.tableExists(db, "print_jobs")) return
+        // v1.96: SQLite validates a subquery's table even when print_jobs is
+        // empty. On fresh/legacy DBs, onOpen precedes the sync provider.
+        JournalOutboxSchema.ensureSalesJournalTable(db)
         PrinterJobRouteSchemaV136.ensureSale(db)
         ensureCommonTables(db)
         SchemaMigration.ensureColumn(db, "print_jobs", "payload_version", "INTEGER NOT NULL DEFAULT 1")
