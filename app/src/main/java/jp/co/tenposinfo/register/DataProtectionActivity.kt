@@ -111,6 +111,7 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
     var backupPassphraseConfirm by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("診断を実行してください") }
     var busy by remember { mutableStateOf(false) }
+    var showTechnicalDetailsV201 by remember { mutableStateOf(false) }
 
     fun runTask(task: suspend () -> String) {
         if (busy) return
@@ -247,7 +248,7 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(responsive.panelGapDp.dp),
             ) {
                 Card(
-                    Modifier.width(if (responsive.isCompact) 360.dp else 470.dp).fillMaxHeight(),
+                    Modifier.weight(0.85f).fillMaxHeight(),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                 ) {
@@ -255,7 +256,7 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                         Modifier
                             .fillMaxSize()
                             .padding(responsive.cardPaddingDp.dp)
-                            .then(if (responsive.isCompact) Modifier.verticalScroll(leftScroll) else Modifier),
+                            .verticalScroll(leftScroll),
                     ) {
                         Text("整合性診断", fontSize = if (responsive.isCompact) 19.sp else 22.sp, fontWeight = FontWeight.Bold, color = DpNavy)
                         Spacer(Modifier.height(8.dp))
@@ -293,9 +294,7 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                         }
 
-                        AppUpdateDiagnosticsPanelV090(appContext)
-
-                        val independentStatus = BackupDriveIndependenceV146.snapshot(autoStatus, driveSyncStatus)
+                         val independentStatus = BackupDriveIndependenceV146.snapshot(autoStatus, driveSyncStatus)
                         Text("バックアップ状態（端末復元用）", fontWeight = FontWeight.Bold, color = DpNavy)
                         Text(
                             "自動バックアップ: Z精算後は常時有効 / 定期: ${if (autoSettings.periodicEnabled) "${autoSettings.cadence.displayName} ${autoSettings.preferredHour}時台" else "OFF"}",
@@ -305,10 +304,7 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                         Text("最終結果: ${independentStatus.backupResult.displayName}", color = if (autoStatus.lastResult == AutoBackupResultState.FAILED || autoStatus.lastResult == AutoBackupResultState.SKIPPED_LOW_STORAGE) DpDanger else DpGreen)
                         Text("最終実行: ${autoStatus.lastCompletedAt?.let(::formatTime) ?: "未実行"}", fontSize = 13.sp)
                         Text("次回定期予定: ${autoStatus.nextScheduledAt?.let(::formatTime) ?: if (autoSettings.periodicEnabled) "再登録待ち" else "OFF"}", fontSize = 13.sp)
-                        Text("保持: Z精算 ${autoSettings.zRetentionBusinessDays}営業日 / 定期 ${autoSettings.monthlyRetentionMonths}か月", fontSize = 13.sp)
-                        autoStatus.lastReason?.let { Text("作成理由: ${it.displayName}", fontSize = 13.sp) }
-                        autoStatus.lastRetentionResult?.let { Text("自動整理: $it", fontSize = 13.sp) }
-                        autoStatus.lastError?.let { Text("エラー詳細: $it", color = DpDanger, fontSize = 13.sp) }
+                         autoStatus.lastError?.let { Text("エラー詳細: $it", color = DpDanger, fontSize = 13.sp) }
                         Text("バックアップ成功/失敗は、Google Drive売上同期の結果とは独立して判定します。", color = Color.DarkGray, fontSize = 12.sp)
                         Spacer(Modifier.height(8.dp))
                         Text("Google Drive売上同期状態（売上管理アプリ交換用）", fontWeight = FontWeight.Bold, color = DpNavy)
@@ -318,8 +314,9 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                             fontWeight = FontWeight.Bold,
                         )
                         Text("最終同期: ${driveSyncStatus.lastCompletedAt?.let(::formatTime) ?: "未実行"}", fontSize = 13.sp)
-                        Text("送信 ${driveSyncStatus.uploadedCount}件 / 既存 ${driveSyncStatus.duplicateCount}件 / 再試行 ${driveSyncStatus.retryCount}件 / 永久失敗 ${driveSyncStatus.permanentFailureCount}件", fontSize = 13.sp)
-                        Text("詳細: ${driveSyncStatus.lastMessage}", color = if (driveSyncStatus.blockedCategory != null) DpDanger else Color.DarkGray, fontSize = 12.sp)
+                        if (driveSyncStatus.blockedCategory != null || driveSyncStatus.permanentFailureCount > 0) {
+                            Text("詳細: ${driveSyncStatus.lastMessage}", color = DpDanger, fontSize = 12.sp)
+                        }
                         Text("※ 売上同期が成功していても、端末復元用バックアップの成功を意味しません。", color = Color.DarkGray, fontSize = 12.sp)
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -373,6 +370,18 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text("バックアップ外部保存先（Google Drive・USB）を設定") }
+                        Spacer(Modifier.height(8.dp))
+                        SimpleSettingsDetailsV199(showTechnicalDetailsV201) { showTechnicalDetailsV201 = !showTechnicalDetailsV201 }
+                        if (showTechnicalDetailsV201) {
+                            Text("保持: Z精算 ${autoSettings.zRetentionBusinessDays}営業日 / 定期 ${autoSettings.monthlyRetentionMonths}か月", fontSize = 13.sp)
+                            autoStatus.lastReason?.let { Text("作成理由: ${it.displayName}", fontSize = 13.sp) }
+                            autoStatus.lastRetentionResult?.let { Text("自動整理: $it", fontSize = 13.sp) }
+                            Text("送信 ${driveSyncStatus.uploadedCount}件 / 既存 ${driveSyncStatus.duplicateCount}件 / 再試行 ${driveSyncStatus.retryCount}件 / 永久失敗 ${driveSyncStatus.permanentFailureCount}件", fontSize = 13.sp)
+                            if (driveSyncStatus.blockedCategory == null && driveSyncStatus.permanentFailureCount == 0) {
+                                Text("詳細: ${driveSyncStatus.lastMessage}", color = Color.DarkGray, fontSize = 12.sp)
+                            }
+                            AppUpdateDiagnosticsPanelV090(appContext)
+                        }
                     }
                 }
                 Card(
@@ -384,20 +393,21 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                         Modifier
                             .fillMaxSize()
                             .padding(responsive.cardPaddingDp.dp)
-                            .then(if (responsive.isCompact) Modifier.verticalScroll(rightScroll) else Modifier),
+                            .verticalScroll(rightScroll),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("バックアップ一覧", fontSize = if (responsive.isCompact) 19.sp else 22.sp, fontWeight = FontWeight.Bold, color = DpNavy)
                             Spacer(Modifier.weight(1f))
                             Text("${backups.size}件")
                         }
+                        if (pending.staged) {
+                            Text("復元予約済み: ${pending.backupFileName}\nアプリを完全終了して再起動すると適用します。", color = DpDanger, fontWeight = FontWeight.Bold)
+                        }
+                        pending.lastResult?.let { Text(it, color = Color.DarkGray, fontSize = 13.sp) }
                         Spacer(Modifier.height(8.dp))
+                        if (backups.isEmpty()) Text("バックアップなし", color = Color.DarkGray)
                         LazyColumn(
-                            if (responsive.isCompact) {
-                                Modifier.fillMaxWidth().heightIn(min = 80.dp, max = 150.dp)
-                            } else {
-                                Modifier.weight(1f)
-                            },
+                            Modifier.fillMaxWidth().heightIn(min = 80.dp, max = if (responsive.isCompact) 150.dp else 260.dp),
                         ) {
                             items(backups, key = { it.fileName }) { backup ->
                                 val metadata = metadataByFile[backup.fileName]
@@ -408,14 +418,16 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                                         .clickable { selected = backup.fileName }
                                         .padding(10.dp),
                                 ) {
-                                    Text(backup.fileName, fontWeight = FontWeight.Bold)
-                                    Text("${backup.sizeBytes} bytes / ${formatTime(backup.createdAt)} / ${backup.appVersion ?: "不明"}")
+                                    Text("${if (selected == backup.fileName) "✓ " else ""}${formatTime(backup.createdAt)}", fontWeight = FontWeight.Bold)
+                                    Text(backup.fileName, fontSize = 12.sp)
+                                    Text(if (backup.valid) "検証済み" else "検証NG", color = if (backup.valid) DpGreen else DpDanger, fontWeight = FontWeight.Bold)
+                                    if (selected == backup.fileName) Text("${backup.sizeBytes} bytes / ${backup.appVersion ?: "不明"}", fontSize = 13.sp)
                                     Text(
                                         "作成理由: ${metadata?.reason?.displayName ?: "手動・外部取込"} / ${if (backup.fileName in deletionCandidates) "削除候補" else "保持対象"}",
                                         color = if (backup.fileName in deletionCandidates) DpDanger else DpGreen,
                                         fontSize = 13.sp,
                                     )
-                                    if (metadata != null) {
+                                    if (metadata != null && selected == backup.fileName) {
                                         Text("営業日: ${metadata.businessDate ?: "なし"} / セッション: ${metadata.businessSessionId ?: "なし"} / Z精算: ${metadata.settlementId ?: "なし"}", fontSize = 13.sp)
                                         Text("外部保存: ${if (metadata.exportedExternally) "済み" else "未保存"} / 最終検証: ${metadata.lastVerifiedAt?.let(::formatTime) ?: "未検証"} / 状態: ${metadata.state.displayName}", fontSize = 13.sp)
                                     }
@@ -423,10 +435,6 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                                 }
                             }
                         }
-                        if (pending.staged) {
-                            Text("復元予約済み: ${pending.backupFileName}\nアプリを完全終了して再起動すると適用します。", color = DpDanger, fontWeight = FontWeight.Bold)
-                        }
-                        pending.lastResult?.let { Text(it, color = Color.DarkGray, fontSize = 13.sp) }
                         Spacer(Modifier.height(8.dp))
                         Text("復元前ロールバック", fontWeight = FontWeight.Bold, color = DpNavy)
                         when {
@@ -458,6 +466,7 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                             enabled = !busy,
                         ) { Text("ロールバック再検証") }
                         Spacer(Modifier.height(8.dp))
+                        Text("外部保存・取込", fontWeight = FontWeight.Bold, color = DpNavy)
                         OutlinedTextField(
                             backupPassphrase,
                             { backupPassphrase = it },
@@ -498,14 +507,11 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                                 onClick = { importLauncher.launch(arrayOf("application/octet-stream", "application/zip", "application/x-zip-compressed")) },
                                 enabled = !busy && !pending.staged && backupPassphrase.isNotEmpty(),
                             ) { Text("外部から取込") }
-                            Text(
-                                "Google Drive・USB・端末フォルダをSAFで選択できます",
-                                color = Color.Gray,
-                                fontSize = 12.sp,
-                                modifier = Modifier.align(Alignment.CenterVertically),
-                            )
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Text("Google Drive・USB・端末フォルダを選択できます", color = Color.Gray, fontSize = 12.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Text("データ復元", fontWeight = FontWeight.Bold, color = DpNavy)
+                        Text(selected ?: "復元するバックアップを選択してください", color = DpNavy, fontSize = 13.sp)
                         OutlinedTextField(
                             pin,
                             { pin = it.filter(Char::isDigit).take(8) },
@@ -554,8 +560,9 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                             ) { Text(if (oldTerminalStopped) "✓ 旧端末停止を確認済み" else "旧端末停止を確認する") }
                         }
                         Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 onClick = {
                                     val file = selected ?: return@OutlinedButton
                                     val mode = restoreMode ?: return@OutlinedButton
@@ -570,6 +577,7 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                                 enabled = !busy && selected != null && restoreMode != null,
                             ) { Text("検証") }
                             Button(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 onClick = {
                                     val file = selected ?: return@Button
                                     val mode = restoreMode ?: return@Button
@@ -597,6 +605,7 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                                 colors = ButtonDefaults.buttonColors(containerColor = DpDanger),
                             ) { Text("次回起動時に復元") }
                             OutlinedButton(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 onClick = {
                                     runTask {
                                         val actor = withContext(Dispatchers.IO) {
@@ -622,10 +631,9 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
             ) {
                 Text(
                     message,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     color = if (message.startsWith("エラー")) DpDanger else DpNavy,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 2,
                 )
             }
         }
