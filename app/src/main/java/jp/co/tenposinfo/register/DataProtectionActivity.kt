@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -243,12 +244,15 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = DpBackground) {
         Column(Modifier.fillMaxSize()) {
             RegisterTopBarV141(title = "データ保全・バックアップ・復元", onBack = { if (!busy) onClose() })
-            Row(
-                Modifier.weight(1f).padding(responsive.screenPaddingDp.dp),
-                horizontalArrangement = Arrangement.spacedBy(responsive.panelGapDp.dp),
-            ) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(responsive.screenPaddingDp.dp)) {
+                val useWideLayout = maxWidth >= 1100.dp
+                Row(
+                    Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(responsive.panelGapDp.dp),
+                ) {
                 Card(
-                    Modifier.weight(0.85f).fillMaxHeight(),
+                    (if (useWideLayout) Modifier.width(if (responsive.isCompact) 360.dp else 470.dp)
+                    else Modifier.weight(0.85f)).fillMaxHeight(),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                 ) {
@@ -256,7 +260,7 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                         Modifier
                             .fillMaxSize()
                             .padding(responsive.cardPaddingDp.dp)
-                            .verticalScroll(leftScroll),
+                            .then(Modifier.verticalScroll(leftScroll)),
                     ) {
                         Text("整合性診断", fontSize = if (responsive.isCompact) 19.sp else 22.sp, fontWeight = FontWeight.Bold, color = DpNavy)
                         Spacer(Modifier.height(8.dp))
@@ -393,7 +397,7 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                         Modifier
                             .fillMaxSize()
                             .padding(responsive.cardPaddingDp.dp)
-                            .verticalScroll(rightScroll),
+                            .then(Modifier.verticalScroll(rightScroll)),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("バックアップ一覧", fontSize = if (responsive.isCompact) 19.sp else 22.sp, fontWeight = FontWeight.Bold, color = DpNavy)
@@ -407,7 +411,7 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                         Spacer(Modifier.height(8.dp))
                         if (backups.isEmpty()) Text("バックアップなし", color = Color.DarkGray)
                         LazyColumn(
-                            Modifier.fillMaxWidth().heightIn(min = 80.dp, max = if (responsive.isCompact) 150.dp else 260.dp),
+                            Modifier.fillMaxWidth().then(if (responsive.isCompact) Modifier.heightIn(min = 80.dp, max = 150.dp) else Modifier.heightIn(min = 80.dp, max = 260.dp)),
                         ) {
                             items(backups, key = { it.fileName }) { backup ->
                                 val metadata = metadataByFile[backup.fileName]
@@ -619,6 +623,7 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
                             ) { Text("予約取消") }
                         }
                     }
+                }
                 }
             }
             Row(

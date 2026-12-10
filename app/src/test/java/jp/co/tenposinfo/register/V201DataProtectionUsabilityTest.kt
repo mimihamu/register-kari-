@@ -9,11 +9,13 @@ class V201DataProtectionUsabilityTest {
     private val s = File("src/main/java/jp/co/tenposinfo/register/DataProtectionActivity.kt").readText()
 
     @Test fun bothPanelsScrollAndBackupListIsBounded() {
-        assertTrue(s.contains(".verticalScroll(leftScroll)"))
-        assertTrue(s.contains(".verticalScroll(rightScroll)"))
-        assertTrue(s.contains("Modifier.weight(0.85f).fillMaxHeight()"))
-        assertTrue(s.contains("heightIn(min = 80.dp, max = if (responsive.isCompact) 150.dp else 260.dp)"))
-        assertFalse(s.contains("Modifier.width(if (responsive.isCompact)"))
+        assertTrue(s.contains("Modifier.verticalScroll(leftScroll)"))
+        assertTrue(s.contains("Modifier.verticalScroll(rightScroll)"))
+        assertTrue(s.contains("else Modifier.weight(0.85f)).fillMaxHeight()"))
+        assertTrue(s.contains("val useWideLayout = maxWidth >= 1100.dp"))
+        assertTrue(s.contains("heightIn(min = 80.dp, max = 150.dp)"))
+        assertTrue(s.contains("heightIn(min = 80.dp, max = 260.dp)"))
+        assertTrue(s.contains("if (useWideLayout) Modifier.width(if (responsive.isCompact) 360.dp else 470.dp)"))
     }
 
     @Test fun specialistDiagnosticsAreOptionalButErrorsRemainVisible() {
