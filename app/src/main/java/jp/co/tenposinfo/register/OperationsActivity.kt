@@ -1506,6 +1506,22 @@ private fun ReversalScreen(
             if (!compactReversal || compactStepV175 == 1) {
             OpPanel(Modifier.weight(1f).fillMaxHeight()) {
                 Text("返品商品・数量", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = OpNavy)
+                if (selected != null && lines.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OpChoiceButton("返品（一部可）", type == ReversalType.RETURN, Modifier.weight(1f)) {
+                            if (type != ReversalType.RETURN) {
+                                type = ReversalType.RETURN
+                                requestId = UUID.randomUUID().toString()
+                            }
+                        }
+                        OpChoiceButton("取消（全商品）", type == ReversalType.CANCEL, Modifier.weight(1f)) {
+                            if (type != ReversalType.CANCEL) {
+                                type = ReversalType.CANCEL
+                                requestId = UUID.randomUUID().toString()
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(5.dp))
                 Text(
                     if (type == ReversalType.CANCEL) "取消は未返品の全商品を対象にします" else "商品ごとに返品数量を指定してください",
@@ -1606,7 +1622,7 @@ private fun ReversalScreen(
                                                         .coerceAtMost(line.remainingQuantityHundredths)
                                                     quantityInputs = quantityInputs + (line.saleItemId to reversalQuantityText(next))
                                                 },
-                                                enabled = parsedRequested != null && requestedHundredths < line.remainingQuantityHundredths,
+                                                enabled = (inputText.isBlank() || parsedRequested != null) && requestedHundredths < line.remainingQuantityHundredths,
                                                 modifier = Modifier.width(48.dp),
                                             ) { Text("＋") }
                                         }
@@ -1624,6 +1640,7 @@ private fun ReversalScreen(
                             onClick = { compactStepV175 = 2 },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = OpBlue),
+                            enabled = selectedItems.isNotEmpty() && !hasQuantityInputError,
                         ) { Text("返金内容を確認", fontWeight = FontWeight.Bold) }
                     }
                 }
@@ -1642,6 +1659,16 @@ private fun ReversalScreen(
                 Spacer(Modifier.height(8.dp))
                 OpAmountRow("元売上", selected?.let { "No.${it.id}" } ?: "未選択")
                 OpAmountRow("返金予定", opYen(previewSummary?.grossAmount ?: 0L), emphasized = true)
+                if (!canExecute) {
+                    Text(when {
+                        selected == null -> "元売上を選択してください"
+                        type == ReversalType.CANCEL && !canCancel -> "全商品取消できません。返品を選択してください"
+                        hasQuantityInputError -> "返品数量を修正してください"
+                        selectedItems.isEmpty() -> "返品する商品と数量を選択してください"
+                        !managerApproved -> "責任者PINを入力してください"
+                        else -> "返品・取消内容を確認してください"
+                    }, color = OpDanger, fontWeight = FontWeight.Bold)
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OpChoiceButton("返品", type == ReversalType.RETURN, Modifier.weight(1f)) {
                         if (type != ReversalType.RETURN) {

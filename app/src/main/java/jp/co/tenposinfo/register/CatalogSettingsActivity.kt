@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,6 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -516,24 +519,49 @@ private fun ButtonLayoutScreen(
     onBack: () -> Unit,
 ) {
     val products = remember(refresh) { store.listProducts(false) }
-    var selectedId by remember { mutableStateOf(products.firstOrNull()?.productId) }
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    var pendingSlotV206 by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var layoutQueryV206 by remember { mutableStateOf("") }
+    var layoutMessageV206 by remember { mutableStateOf<String?>(null) }
     var page by remember { mutableIntStateOf(products.firstOrNull()?.pageNo ?: 1) }
     var error by remember { mutableStateOf<String?>(null) }
     val selected = products.firstOrNull { it.productId == selectedId }
+    val pending = pendingSlotV206
+    if (pending != null && selected != null) {
+        val destination = products.firstOrNull { it.pageNo == pending.first && it.slotNo == pending.second }
+        AlertDialog(
+            onDismissRequest = { pendingSlotV206 = null },
+            title = { Text(if (destination == null) "商品を移動しますか？" else "商品を入れ替えますか？") },
+            text = { Text("${selected.name} → ${pending.first}ページ・${pending.second}番" +
+                (destination?.let { "\n${it.name} と入れ替えます" } ?: "")) },
+            confirmButton = {
+                Button(onClick = {
+                    pendingSlotV206 = null
+                    error = runCatching {
+                        store.moveProduct(selected.productId, pending.first, pending.second, actor)
+                        layoutMessageV206 = "${selected.name} の配置を変更しました"
+                        onSaved()
+                    }.exceptionOrNull()?.message
+                }) { Text("配置を確定") }
+            },
+            dismissButton = { TextButton(onClick = { pendingSlotV206 = null }) { Text("やめる") } },
+        )
+    }
 
     Column(Modifier.fillMaxSize()) {
         CatalogHeader("SCR-620", "商品ボタン配置", onBack)
         Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            CatalogPanel(Modifier.width(330.dp).fillMaxHeight()) {
+            CatalogPanel(Modifier.weight(0.45f).fillMaxHeight()) {
                 Text("移動する商品", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = CmNavy)
+                MasterField(layoutQueryV206, { layoutQueryV206 = it }, "商品名で検索")
                 Spacer(Modifier.height(8.dp))
                 LazyColumn(Modifier.weight(1f)) {
-                    items(products, key = { it.productId }) { product ->
+                    items(products.filter { it.name.contains(layoutQueryV206.trim(), ignoreCase = true) || it.productId.contains(layoutQueryV206.trim(), ignoreCase = true) }, key = { it.productId }) { product ->
                         MasterListRow(
                             title = product.name,
                             subtitle = "${product.pageNo}P-${product.slotNo} / ${product.basePrice}円",
                             selected = selectedId == product.productId,
-                            onClick = { selectedId = product.productId; page = product.pageNo; error = null },
+                            onClick = { selectedId = product.productId; page = product.pageNo; error = null; layoutMessageV206 = null },
                         )
                     }
                 }
@@ -546,25 +574,20 @@ private fun ButtonLayoutScreen(
                     Spacer(Modifier.width(8.dp))
                     OutlinedButton(onClick = { page = if (page >= 9) 1 else page + 1 }) { Text("次") }
                 }
-                Text("商品を選択して配置先を押してください。配置済み位置へ移動すると2商品を入れ替えます。", color = Color.DarkGray)
+                Text(selected?.let { "移動する商品：${it.name}。配置先を選んでください" } ?: "左の商品一覧から移動する商品を選んでください", color = CmNavy, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     repeat(6) { row ->
-                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             repeat(4) { column ->
                                 val slotNo = row * 4 + column + 1
                                 val product = products.firstOrNull { it.pageNo == page && it.slotNo == slotNo }
                                 Button(
                                     onClick = {
-                                        val target = selected
-                                        if (target != null) {
-                                            error = runCatching {
-                                                store.moveProduct(target.productId, page, slotNo, actor)
-                                                onSaved()
-                                            }.exceptionOrNull()?.message
-                                        }
+                                        pendingSlotV206 = page to slotNo
                                     },
-                                    modifier = Modifier.weight(1f).fillMaxHeight().padding(vertical = 3.dp),
+                                    enabled = selected != null && product?.productId != selectedId,
+                                    modifier = Modifier.weight(1f).heightIn(min = 64.dp).padding(vertical = 3.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = layoutColor(product?.buttonColor),
                                         contentColor = CmNavy,
@@ -583,6 +606,7 @@ private fun ButtonLayoutScreen(
                     }
                 }
                 ErrorText(error)
+                if (error == null) layoutMessageV206?.let { Text(it, color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold) }
             }
         }
     }

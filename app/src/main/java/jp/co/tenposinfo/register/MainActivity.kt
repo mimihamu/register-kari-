@@ -2372,7 +2372,7 @@ private fun TicketListScreen(
       ),
   ) {
       Text(
-          "作業中の$currentCartCount 点は、別伝票を呼び出す前に自動で保留へ退避します。",
+          "作業中の$currentCartCount 点は、別の伝票を開くと自動で保留されます。",
           modifier = Modifier.padding(if (ticketResponsive.isCompact) 8.dp else 12.dp),
           color = Navy,
           fontWeight = FontWeight.Bold,
@@ -2527,7 +2527,7 @@ private fun TicketListScreen(
                                   modifier = Modifier.weight(0.9f).height(42.dp),
                               ) { Text("仮締め", fontSize = 12.sp, maxLines = 1) }
                               BlueButton(
-                                  if (currentCartCount > 0) "退避して呼出" else "呼出",
+                                  if (currentCartCount > 0) "保留して開く" else "開く",
                                   { onLoad(ticket) },
                                   Modifier.weight(1.25f).height(42.dp),
                               )
@@ -2576,7 +2576,7 @@ private fun TicketListScreen(
                           ) { Text("仮締め") }
                           Spacer(Modifier.width(8.dp))
                           BlueButton(
-                              if (currentCartCount > 0) "退避して呼出" else "呼出",
+                              if (currentCartCount > 0) "保留して開く" else "開く",
                               { onLoad(ticket) },
                               Modifier.width(if (currentCartCount > 0) 145.dp else 105.dp),
                           )
@@ -2745,6 +2745,7 @@ private fun TicketSplitScreen(
     val validation = HeldTicketOperationsUiPolicy.validateSplit(items, rawQuantities, newName)
     val responsive = rememberRegisterResponsiveMetrics()
     val splitSummaryScroll = rememberScrollState()
+    var splitDetailsV206 by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         Header("SCR-201", "伝票分割")
@@ -2780,7 +2781,7 @@ private fun TicketSplitScreen(
           maxLines = 1,
       )
       Text(
-          "明細ごとに新しい伝票へ移す数量を入力します。元伝票を空にはできません。",
+          "新しい伝票へ移す数量を入力してください。元伝票を空にはできません。",
           color = Color.Gray,
           fontSize = if (responsive.isCompact) 11.sp else 14.sp,
       )
@@ -2856,11 +2857,16 @@ private fun TicketSplitScreen(
           AmountRow("移動点数", "${validation.movedCount}点", emphasized = validation.canConfirm)
           AmountRow("元伝票残数", "${validation.remainingCount}点")
           Spacer(Modifier.height(if (responsive.isCompact) 8.dp else 14.dp))
-          Text(
-              "数量の一部を分ける場合、行値引は数量比で按分し、税スナップショットは双方へ維持します。",
-              color = Color.Gray,
-              fontSize = if (responsive.isCompact) 12.sp else 14.sp,
-          )
+          TextButton(onClick = { splitDetailsV206 = !splitDetailsV206 }) {
+              Text(if (splitDetailsV206) "計算の詳細を閉じる" else "計算の詳細")
+          }
+          if (splitDetailsV206) {
+              Text(
+                  "数量の一部を分ける場合、行値引は数量比で按分し、税スナップショットは双方へ維持します。",
+                  color = Color.Gray,
+                  fontSize = if (responsive.isCompact) 12.sp else 14.sp,
+              )
+          }
           if (validation.message != null) {
               Spacer(Modifier.height(if (responsive.isCompact) 7.dp else 12.dp))
               Text(

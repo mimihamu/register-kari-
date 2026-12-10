@@ -53,6 +53,8 @@ class V136QuantityModeContractTest {
         assertTrue(manual.contains("quantity_hundredths"))
         assertTrue(manual.contains("quantity_mode"))
         assertTrue(ops.contains("si.quantity_mode"))
-        assertTrue(ui.contains("CycleButton(\"数量方式\", quantityMode.displayName)"))
+        assertTrue(ui.contains("CatalogChoiceV205(\"数量方式\", quantityMode.displayName, QuantityMode.entries.map { it to it.displayName }) { quantityMode = it }"))
+        assertTrue(ui.contains("quantityMode = quantityMode"))
+        assertTrue(ui.contains("onSelected(option)"))
     }
 }
