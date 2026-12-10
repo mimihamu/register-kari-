@@ -106,8 +106,8 @@ jobs:
         env:
           POS_VERSION_CODE: 221
           POS_VERSION_NAME: 1.34.57-dev.1
-          PLUS_VERSION_CODE: 73
-          PLUS_VERSION_NAME: 0.33.40-dev.1
+          PLUS_VERSION_CODE: 74
+          PLUS_VERSION_NAME: 0.33.41-dev.1
           BUILD_TOOLS_VERSION: 36.0.0
         run: |
           set -euo pipefail
@@ -121,7 +121,7 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           register_apk=artifacts/TSUGUREGI_v1.34.57_dev1_printer_chrome_debug.apk
-          plus_apk=artifacts/TSUGUREGI_PLUS_v0.33.40_dev1_printer_chrome_debug.apk
+          plus_apk=artifacts/TSUGUREGI_PLUS_v0.33.41_dev1_printer_chrome_debug.apk
           cd_apk=artifacts/TSUGUREGI_CD_v0.15.45_dev1_printer_chrome_debug.apk
           cp app/build/outputs/apk/debug/app-debug.apk "$register_apk"
           cp management-app/build/outputs/apk/debug/management-app-debug.apk "$plus_apk"

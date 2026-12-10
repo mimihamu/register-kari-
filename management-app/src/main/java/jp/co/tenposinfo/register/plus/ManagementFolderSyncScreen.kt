@@ -5,13 +5,17 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -222,10 +226,7 @@ private fun ImportFolderBar(
                     ) {
                         Text(if (folderState.scanning) "確認中…" else "差分取込")
                     }
-                    TextButton(onClick = { expanded = !expanded }) {
-                        Text(if (expanded) "閉じる" else "設定")
-                    }
-                }
+                 }
             }
 
             Row(
@@ -233,27 +234,44 @@ private fun ImportFolderBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedButton(
-                    onClick = onOpenTaxCategoryMaster,
-                    modifier = Modifier.weight(1f),
-                    enabled = !importing && !folderState.scanning,
-                ) {
-                    Text("税区分マスター")
-                }
-                if (registration == null) {
-                    Text("つぐレジが書き出すフォルダを選択", modifier = Modifier.weight(1f))
-                    TextButton(onClick = { expanded = !expanded }) { Text("詳細") }
-                }
-            }
-            if (expanded) {
-                OutlinedButton(
                     onClick = onOpenGoogleAccount,
                     enabled = !importing && !folderState.scanning,
-                ) {
-                    Text("Googleかんたん接続（API方式・詳細）")
-                }
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text("Googleかんたん接続") }
+                OutlinedButton(
+                    onClick = { expanded = true },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("設定") }
             }
-
-            if (expanded && registration != null) {
+            if (expanded) {
+                AlertDialog(
+                    onDismissRequest = { expanded = false },
+                    title = { Text("設定") },
+                    text = {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { expanded = false; onOpenTaxCategoryMaster() },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                enabled = !importing && !folderState.scanning,
+                            ) { Text("税区分マスター") }
+                            OutlinedButton(
+                                onClick = { expanded = false; onOpenGoogleAccount() },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                enabled = !importing && !folderState.scanning,
+                            ) { Text("Googleかんたん接続（API方式・詳細）") }
+                            if (registration == null) {
+                                Text("つぐレジが書き出すフォルダを選択")
+                                OutlinedButton(
+                                    onClick = { expanded = false; onChooseFolder() },
+                                    enabled = !importing && !folderState.scanning,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("フォルダ登録") }
+                            }
+            if (registration != null) {
                 ConnectionSummary(connection)
                 FolderSummary(folderState)
                 Row(
@@ -299,19 +317,26 @@ private fun ImportFolderBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     OutlinedButton(
-                        onClick = onChooseFolder,
+                        onClick = { expanded = false; onChooseFolder() },
                         enabled = !importing && !folderState.scanning,
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(if (connection.status == DriveConnectionStatus.READY) "フォルダ変更" else "再接続")
                     }
                     TextButton(
-                        onClick = onClearFolder,
+                        onClick = { expanded = false; onClearFolder() },
                         enabled = !importing && !folderState.scanning,
                     ) {
                         Text("解除")
                     }
                 }
+            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { expanded = false }) { Text("閉じる") }
+                    },
+                )
             }
 
             folderState.errorMessage?.let { message ->

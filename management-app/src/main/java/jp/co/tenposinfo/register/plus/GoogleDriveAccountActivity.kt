@@ -485,8 +485,10 @@ private fun GoogleDriveAccountScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(accountStatusLabel(state.status), fontWeight = FontWeight.Bold)
                 state.email?.let { Text("アカウント：$it") }
-                state.displayName?.let { Text("表示名：$it") }
-                Text("権限：drive.file（このGoogle Cloudプロジェクトが作成・許可されたファイルのみ）")
+                if (advancedV155.value) {
+                    state.displayName?.let { Text("表示名：$it") }
+                    Text("権限：drive.file（このGoogle Cloudプロジェクトが作成・許可されたファイルのみ）")
+                }
                 Text(state.message)
             }
         }
@@ -495,8 +497,11 @@ private fun GoogleDriveAccountScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(if (syncStatus.running) "Drive API同期中" else "Drive API同期状態", fontWeight = FontWeight.Bold)
                 Text(syncStatus.lastMessage)
-                Text("確認 ${syncStatus.listedCount}／取得 ${syncStatus.downloadedCount}／未変更 ${syncStatus.unchangedCount}")
-                Text("新規 ${syncStatus.importedCount}／重複 ${syncStatus.duplicateCount}／隔離 ${syncStatus.rejectedCount}／読込エラー ${syncStatus.errorCount}")
+                Text("新規 ${syncStatus.importedCount}件／隔離 ${syncStatus.rejectedCount}件／読込エラー ${syncStatus.errorCount}件")
+                if (advancedV155.value) {
+                    Text("確認 ${syncStatus.listedCount}／取得 ${syncStatus.downloadedCount}／未変更 ${syncStatus.unchangedCount}")
+                    Text("新規 ${syncStatus.importedCount}／重複 ${syncStatus.duplicateCount}／隔離 ${syncStatus.rejectedCount}／読込エラー ${syncStatus.errorCount}")
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
