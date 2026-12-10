@@ -220,6 +220,9 @@ private fun SalesOverviewScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
          item {
+            Text("売上概要", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+        }
+        item {
             FilterCard(
                 options = options,
                 filter = filter,

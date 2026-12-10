@@ -2,7 +2,6 @@ package jp.co.tenposinfo.register
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -229,17 +228,19 @@ internal fun PaymentScreen(
                         MixedTaxPolicy.WARN -> if (acknowledgedMixedTax) {
                             "確認済みです。会計確定できます。"
                         } else {
-                            "内容を確認し、この表示を押して確認済みにしてください。"
+                            "内税・外税の混在を確認してください。"
                         }
                         MixedTaxPolicy.BLOCK -> "設定により禁止されています。商品税区分を修正してください。"
                     }
                     Card(
                         colors = CardDefaults.cardColors(containerColor = Uc08Warning),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (mixedPolicy == MixedTaxPolicy.WARN && !acknowledgedMixedTax) {
-                                    Modifier.clickable {
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(8.dp)) {
+                            Text("${mixed.message}\n$instruction", fontWeight = FontWeight.Bold)
+                            if (mixedPolicy == MixedTaxPolicy.WARN && !acknowledgedMixedTax) {
+                                OutlinedButton(
+                                    onClick = {
                                         if (MixedTaxPaymentAcknowledgementV135.record(context.applicationContext, items.toList())) {
                                             acknowledgedMixedTax = true
                                             operationMessage = null
@@ -247,11 +248,12 @@ internal fun PaymentScreen(
                                             acknowledgedMixedTax = false
                                             operationMessage = "税混在の確認履歴を保存できないため、会計確定できません。"
                                         }
-                                    }
-                                } else Modifier,
-                            ),
-                    ) {
-                        Text("${mixed.message}\n$instruction", Modifier.padding(10.dp), fontWeight = FontWeight.Bold)
+                                    },
+                                    enabled = !completing && pendingExternalV188 == null,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) { Text("確認しました") }
+                            }
+                        }
                     }
                 }
             }
@@ -261,7 +263,7 @@ internal fun PaymentScreen(
                     val keypad = RegisterResponsiveLayoutPolicy.keypadMetrics(
                         availableHeightDp = maxHeight.value.toInt(),
                         functionRows = ((enabledNonCashMethods.size + 2) / 3).coerceAtLeast(1),
-                        reservedTopDp = 134,
+                        reservedTopDp = 154,
                         preferredMinKeyDp = 72,
                     )
                     val keypadScroll = rememberScrollState()
@@ -318,7 +320,7 @@ internal fun PaymentScreen(
                 ) {
                     RegisterExpandedKeypadV179(
                         title = "現金支払",
-                        displayValue = input.ifBlank { "残額全額" },
+                        displayValue = input.toLongOrNull()?.let(::uc08Yen) ?: uc08Yen(remaining),
                         onClose = { paymentPadOpenV179 = false },
                     ) { padHeightDp, padGapDp ->
                         Uc08NumberPad(
@@ -335,9 +337,10 @@ internal fun PaymentScreen(
                         )
                     }
                 }
+                Text(if (input.isBlank()) "支払額（残額ちょうど）" else "入力した支払額", fontSize = 12.sp, color = Uc08Navy)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        Uc08ValueBox(if (input.isBlank()) "残額全額" else input, keypad.valueHeightDp)
+                        Uc08ValueBox(input.toLongOrNull()?.let(::uc08Yen) ?: uc08Yen(remaining), keypad.valueHeightDp)
                     }
                     OutlinedButton(
                         onClick = { paymentPadOpenV179 = true },
@@ -393,7 +396,18 @@ internal fun PaymentScreen(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 colors = ButtonDefaults.buttonColors(containerColor = Uc08Blue),
             ) {
-                Text(if (completing) "会計確定中…" else "会計確定", fontWeight = FontWeight.Bold)
+                Text(
+                    when {
+                        completing -> "会計確定中…"
+                        pendingExternalV188 != null -> "決済結果を確認してください"
+                        mixedBlocked -> "商品税区分を確認してください"
+                        mixedNeedsAcknowledgement && !acknowledgedMixedTax -> "税区分の確認が必要です"
+                        remaining > 0L -> "残り ${uc08Yen(remaining)}"
+                        else -> "会計確定"
+                    },
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                )
             }
         }
     }

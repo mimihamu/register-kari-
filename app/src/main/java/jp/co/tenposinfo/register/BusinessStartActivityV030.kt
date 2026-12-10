@@ -79,7 +79,7 @@ class BusinessStartActivityV030 : ComponentActivity() {
                     onClose = { finish() },
                 )
             }
-        
+
             }
         }
     }
@@ -185,7 +185,7 @@ private fun BusinessStartScreenV030(
                         onStart = {
                             val date = runCatching { LocalDate.parse(businessDate) }.getOrNull()
                             if (date == null) {
-                                validationMessage = "営業日はYYYY-MM-DD形式で入力してください"
+                                validationMessage = "営業日を確認してください（例：${LocalDate.now()}）。今日の営業は［今日］を押してください。"
                             } else {
                                 validationMessage = null
                                 onStart(date, openingCash.toLongOrNull() ?: 0L)
@@ -219,15 +219,15 @@ private fun BusinessStartScreenV030(
                         onStart = {
                             val date = runCatching { LocalDate.parse(businessDate) }.getOrNull()
                             if (date == null) {
-                                validationMessage = "営業日はYYYY-MM-DD形式で入力してください"
+                                validationMessage = "営業日を確認してください（例：${LocalDate.now()}）。今日の営業は［今日］を押してください。"
                             } else {
                                 validationMessage = null
                                 onStart(date, openingCash.toLongOrNull() ?: 0L)
                             }
                         },
                     )
-                    BusinessSummaryPanelV030(Modifier.weight(0.9f).fillMaxHeight(), summary)
-                    BusinessHistoryPanelV030(Modifier.weight(1.15f).fillMaxHeight(), history)
+                    BusinessSummaryPanelV030(Modifier.weight(0.9f).fillMaxHeight(), summary, scrollable = true)
+                    BusinessHistoryPanelV030(Modifier.weight(1.15f).fillMaxHeight(), history, scrollable = true)
                 }
             }
         }
@@ -249,30 +249,31 @@ private fun BusinessControlPanelV030(
     scrollable: Boolean = false,
 ) {
     BusinessPanelV030(modifier, scrollable = scrollable) {
-        Text("現在の営業セッション", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BusinessNavyV030)
+        Text(if (session == null) "営業開始" else "営業中", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BusinessNavyV030)
         Spacer(Modifier.height(10.dp))
         if (session == null) {
             Text("営業開始前です", color = BusinessDangerV030, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = businessDate,
-                onValueChange = onBusinessDateChange,
-                label = { Text("営業日（YYYY-MM-DD）") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = businessDate,
+                    onValueChange = onBusinessDateChange,
+                    label = { Text("営業日（YYYY-MM-DD）") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(
+                    onClick = { onBusinessDateChange(LocalDate.now().toString()) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("今日") }
+            }
             Spacer(Modifier.height(8.dp))
             RegisterOpeningCashFieldV197(
                 value = openingCash,
                 onValueChange = onOpeningCashChange,
             )
             Spacer(Modifier.height(8.dp))
-            Text(
-                "同じ営業日でも、前の営業セッションがZ精算済みなら新しい営業を開始できます。",
-                color = Color.DarkGray,
-            )
-            Spacer(Modifier.height(10.dp))
-            BusinessOperatorV030(operatorName)
+             BusinessOperatorV030(operatorName)
             Spacer(Modifier.height(14.dp))
             Button(
                 onClick = onStart,
@@ -308,8 +309,9 @@ private fun BusinessControlPanelV030(
 private fun BusinessSummaryPanelV030(
     modifier: Modifier,
     summary: DailyOperationsSummary,
+    scrollable: Boolean = false,
 ) {
-    BusinessPanelV030(modifier) {
+    BusinessPanelV030(modifier, scrollable = scrollable) {
         Text("直近セッション集計", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = BusinessNavyV030)
         Spacer(Modifier.height(10.dp))
         BusinessAmountRowV030("営業セッション", if (summary.businessSessionId > 0) "No.${summary.businessSessionId}" else "未開始")
@@ -327,8 +329,9 @@ private fun BusinessSummaryPanelV030(
 private fun BusinessHistoryPanelV030(
     modifier: Modifier,
     history: List<BusinessSessionRecord>,
+    scrollable: Boolean = false,
 ) {
-    BusinessPanelV030(modifier) {
+    BusinessPanelV030(modifier, scrollable = scrollable) {
         Text("営業セッション履歴", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = BusinessNavyV030)
         Spacer(Modifier.height(8.dp))
         if (history.isEmpty()) {

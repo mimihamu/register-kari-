@@ -59,7 +59,7 @@ internal fun RegisterOpeningCashFieldV197(
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("開始釣銭（準備金）", modifier = Modifier.weight(1f))
+            Text("準備金を入力", modifier = Modifier.weight(1f))
             Text(formatted(value), fontWeight = FontWeight.Bold, fontSize = 20.sp)
         }
     }
@@ -103,7 +103,7 @@ internal fun RegisterOpeningCashFieldV197(
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                         .padding(bottom = 4.dp),
-                ) { Text("確定", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                ) { Text("この金額にする", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
             }
         }
     }
