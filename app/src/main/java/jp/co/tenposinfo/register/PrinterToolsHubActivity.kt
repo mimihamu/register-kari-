@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -126,10 +128,10 @@ private fun PrinterToolsHubScreen(
             Column(Modifier.fillMaxSize()) {
                 PrinterHubHeader("SCR-680  保守・診断", "責任者認証", onClose)
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    PrinterHubPanel(Modifier.width(540.dp).height(430.dp)) {
+                    PrinterHubPanel(Modifier.widthIn(max = 540.dp).fillMaxWidth().fillMaxHeight(), scroll = true) {
                         Text("保守・診断を開く", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = PhNavy)
                         Spacer(Modifier.height(8.dp))
-                        Text("状態診断、条件別通信データ採取（RAW）、応答分析、通知、連続試験、履歴、印刷キューを管理します。", color = Color.DarkGray)
+                        Text("責任者PINを入力してください", color = Color.DarkGray)
                         Spacer(Modifier.height(20.dp))
                         OutlinedTextField(
                             value = pin,
@@ -144,7 +146,7 @@ private fun PrinterToolsHubScreen(
                             Spacer(Modifier.height(10.dp))
                             Text(message.orEmpty(), color = PhRed, fontWeight = FontWeight.Bold)
                         }
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.height(16.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(
                                 onClick = {
@@ -179,7 +181,7 @@ private fun PrinterToolsHubScreen(
                     Modifier.weight(1f).fillMaxWidth().padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    PrinterHubPanel(Modifier.width(390.dp).fillMaxHeight()) {
+                    PrinterHubPanel(Modifier.weight(1f).fillMaxHeight(), scroll = true) {
                         Text("現在の設定", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = PhNavy)
                         Spacer(Modifier.height(12.dp))
                         PrinterHubValue("対象", "レシート既定出力先")
@@ -209,22 +211,22 @@ private fun PrinterToolsHubScreen(
                             color = Color.DarkGray,
                             lineHeight = 22.sp,
                         )
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.height(12.dp))
                         OutlinedButton(onClick = { revision++ }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                             Text("状態を更新")
                         }
                     }
 
-                    Column(Modifier.width(420.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PrinterHubAction("状態診断", "解釈済みのオンライン、カバー、用紙、エラー", PhGreen, onOpenDiagnostics, Modifier.weight(1f))
-                        PrinterHubAction("状態ラボ", "条件付き通信データ採取（RAW）、履歴、最大4件比較、CSV", PhTeal, onOpenProbe, Modifier.weight(1f))
-                        PrinterHubAction("応答分析", "型番別の採取進捗と正常時との差分ビット候補", PhIndigo, onOpenAnalysis, Modifier.weight(1f))
-                        PrinterHubAction("最終検証・承認", "再現性、外れ値、信頼度、候補審査。runtime未適用", PhPurple, onOpenValidation, Modifier.weight(1f))
-                        PrinterHubAction("管理者通知", "Android通知の許可・端末通知設定", PhBlue, onOpenNotification, Modifier.weight(1f))
-                        PrinterHubAction("連続印刷試験", "状態確認付きで1～500回。自動再送なし", PhOrange, onOpenSoakTest, Modifier.weight(1f))
-                        PrinterHubAction("試験履歴・CSV", "詳細、保持期間、削除、過去CSV再出力", PhPurple, onOpenHistory, Modifier.weight(1f))
-                        PrinterHubAction("統合印刷キュー", "FAILEDを含む全帳票と紙確認後の再印刷", PhRed, onOpenQueue, Modifier.weight(1f))
-                        PrinterHubAction("性能診断", "メモリ・PSS・端末メモリ・ストレージを現在値で確認", PhBlue, onOpenPerformanceDiagnostics, Modifier.weight(1f))
+                    Column(Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PrinterHubAction("状態診断", "解釈済みのオンライン、カバー、用紙、エラー", PhGreen, onOpenDiagnostics, Modifier.heightIn(min = 56.dp))
+                        PrinterHubAction("統合印刷キュー", "FAILEDを含む全帳票と紙確認後の再印刷", PhRed, onOpenQueue, Modifier.heightIn(min = 56.dp))
+                        PrinterHubAction("状態ラボ", "条件付き通信データ採取（RAW）、履歴、最大4件比較、CSV", PhTeal, onOpenProbe, Modifier.heightIn(min = 56.dp))
+                        PrinterHubAction("応答分析", "型番別の採取進捗と正常時との差分ビット候補", PhIndigo, onOpenAnalysis, Modifier.heightIn(min = 56.dp))
+                        PrinterHubAction("最終検証・承認", "再現性、外れ値、信頼度、候補審査。runtime未適用", PhPurple, onOpenValidation, Modifier.heightIn(min = 56.dp))
+                        PrinterHubAction("管理者通知", "Android通知の許可・端末通知設定", PhBlue, onOpenNotification, Modifier.heightIn(min = 56.dp))
+                        PrinterHubAction("連続印刷試験", "状態確認付きで1～500回。自動再送なし", PhOrange, onOpenSoakTest, Modifier.heightIn(min = 56.dp))
+                        PrinterHubAction("試験履歴・CSV", "詳細、保持期間、削除、過去CSV再出力", PhPurple, onOpenHistory, Modifier.heightIn(min = 56.dp))
+                        PrinterHubAction("性能診断", "メモリ・PSS・端末メモリ・ストレージを現在値で確認", PhBlue, onOpenPerformanceDiagnostics, Modifier.heightIn(min = 56.dp))
                     }
 
                     PrinterHubPanel(Modifier.weight(1f).fillMaxHeight()) {
@@ -285,14 +287,14 @@ private fun PrinterHubHeader(title: String, status: String, onBack: () -> Unit) 
 }
 
 @Composable
-private fun PrinterHubPanel(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun PrinterHubPanel(modifier: Modifier, scroll: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = BorderStroke(1.dp, PhBorder),
         shape = RoundedCornerShape(10.dp),
     ) {
-        Column(Modifier.fillMaxSize().padding(16.dp), content = content)
+        Column(Modifier.fillMaxSize().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(16.dp), content = content)
     }
 }
 
@@ -312,7 +314,7 @@ private fun PrinterHubAction(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(description, textAlign = TextAlign.Center, fontSize = 9.sp, lineHeight = 12.sp)
+            Text(description, textAlign = TextAlign.Center, fontSize = 12.sp, lineHeight = 16.sp)
         }
     }
 }

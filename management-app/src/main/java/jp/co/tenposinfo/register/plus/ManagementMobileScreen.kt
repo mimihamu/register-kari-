@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -178,7 +179,7 @@ private fun MobileHeader(
                 enabled = !importing,
                 modifier = Modifier.weight(1f),
             ) {
-                Text(if (importing) "取込中…" else "JSON取込")
+                Text(if (importing) "取込中…" else "売上ファイル取込（JSON取込）")
             }
             OutlinedButton(
                 onClick = onRefresh,
@@ -218,13 +219,7 @@ private fun SalesOverviewScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            SectionTitle(
-                title = "売上概要",
-                description = "営業日・店舗・端末を絞って純売上を確認します",
-            )
-        }
-        item {
+         item {
             FilterCard(
                 options = options,
                 filter = filter,
@@ -291,12 +286,18 @@ private fun FilterCard(
     filter: SalesReportFilter,
     onFilterChanged: (SalesReportFilter) -> Unit,
 ) {
+    var showOtherFilters by rememberSaveable { mutableStateOf(false) }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("集計条件", fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("集計条件", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = { onFilterChanged(filter.copy(businessDate = null, storeId = null, terminalId = null)) }) {
+                    Text("すべて表示")
+                }
+            }
             MobileFilterMenu(
                 label = "営業日",
                 selected = filter.businessDate,
@@ -304,6 +305,14 @@ private fun FilterCard(
                 allLabel = "全営業日",
                 onSelected = { onFilterChanged(filter.copy(businessDate = it)) },
             )
+            OutlinedButton(
+                onClick = { showOtherFilters = !showOtherFilters },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(if (showOtherFilters) "絞り込みを閉じる" else "店舗・端末で絞り込む", maxLines = 2)
+            }
+            Text("店舗：${filter.storeId ?: "全店舗"} / 端末：${filter.terminalId ?: "全端末"}", style = MaterialTheme.typography.bodySmall)
+            if (showOtherFilters) {
             MobileFilterMenu(
                 label = "店舗",
                 selected = filter.storeId,
@@ -318,6 +327,7 @@ private fun FilterCard(
                 allLabel = "全端末",
                 onSelected = { onFilterChanged(filter.copy(terminalId = it)) },
             )
+            }
         }
     }
 }

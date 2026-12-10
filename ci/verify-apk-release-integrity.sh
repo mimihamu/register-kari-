@@ -174,8 +174,8 @@ verify_apk \
     CUSTOMER_DISPLAY \
     "$CD_APK" \
     'jp.co.tenposinfo.register.cd.dev' \
-    '53' \
-    '0.15.45-dev.1' \
+    '54' \
+    '0.15.46-dev.1' \
     '26' \
     '36'
 

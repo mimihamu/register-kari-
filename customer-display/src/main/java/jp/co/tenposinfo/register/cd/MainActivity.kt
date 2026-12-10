@@ -665,7 +665,7 @@ private fun DisconnectedScreen(
                 Text("レジへ接続できません", color = Warning, fontSize = if (layoutMode.compact) 25.sp else 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Text("接続が戻るまで金額は表示しません", color = TextPrimary, fontSize = if (layoutMode.compact) 16.sp else 22.sp, textAlign = TextAlign.Center)
                 reason?.let { Text(it, color = TextSecondary, fontSize = if (layoutMode.compact) 12.sp else 16.sp, textAlign = TextAlign.Center) }
-                Text("右上の［設定］でレジIP・ポート・トークンを確認してください", color = TextSecondary, fontSize = if (layoutMode.compact) 12.sp else 16.sp, textAlign = TextAlign.Center)
+                Text("右上の［設定］→［レジを探す］で接続し直してください", color = TextSecondary, fontSize = if (layoutMode.compact) 12.sp else 16.sp, textAlign = TextAlign.Center)
             }
         }
     }
@@ -718,6 +718,9 @@ private fun CustomerDisplayConnectionSettingsScreen(
     DisposableEffect(discovery) {
         onDispose { discovery.stop(null) }
     }
+    LaunchedEffect(discovery) {
+        if (!initial.isConfigured) discovery.start()
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val compact = CustomerDisplayLayoutPolicy.select(maxWidth.value, maxHeight.value).compact
@@ -759,6 +762,9 @@ private fun CustomerDisplayConnectionSettingsScreen(
                     modifier = Modifier.padding(if (compact) 16.dp else 22.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (initial.isConfigured) {
+                        Text("現在の接続先：${initial.host}", color = Color(0xFF173F6B), fontWeight = FontWeight.Bold)
+                    }
                     Button(
                         onClick = {
                             discoveredRegisters = emptyList()
@@ -835,7 +841,7 @@ private fun CustomerDisplayConnectionSettingsScreen(
                 },
                 modifier = if (compact) Modifier.fillMaxWidth() else Modifier,
             ) {
-                Text(if (manualExpanded) "手動入力を閉じる" else "IP・トークンで設定")
+                Text(if (manualExpanded) "手動入力を閉じる" else "手動設定（IP・トークン）")
             }
             if (manualExpanded) {
                 Card(
@@ -898,10 +904,10 @@ private fun CustomerDisplayConnectionSettingsScreen(
                                 val port = portText.toIntOrNull()
                                 when {
                                     !CustomerDisplayPrivateLanHostPolicy.isPermitted(host) ->
-                                        message = "プライベートLAN内のIPアドレスを入力してください"
+                                        message = "レジと同じWi-Fiに接続し、レジの顧客表示設定にあるIPアドレスを入力してください"
                                     port == null || port !in 1024..65535 ->
                                         message = "ポートは1024～65535で入力してください"
-                                    token.length < 16 -> message = "トークンを正しく入力してください"
+                                    token.length < 16 -> message = "レジの顧客表示設定にあるトークンを入力してください"
                                     else -> onSave(
                                         CustomerDisplayConnectionSettings(
                                             host = host,
