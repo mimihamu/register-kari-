@@ -11,25 +11,32 @@ class V149LandscapeNavigationConsistencyTest {
     private fun source(file: String) = File(root, file).readText()
 
     @Test fun landscapeCatalogAndRevisionHubsKeepMultipleColumns() {
-        for (file in listOf("CatalogHubActivityV030.kt", "DynamicCatalogHubActivityV030.kt")) {
-            val src = source(file)
-            assertTrue(file, src.contains("val compact = maxWidth < 700.dp"))
-            assertTrue(file, src.contains("val twoColumn = maxWidth < 1_080.dp"))
-            assertTrue(file, src.contains("else if (twoColumn)"))
-            assertFalse(file, src.contains("maxHeight < 600.dp"))
-            assertFalse(file, src.contains("metrics.isCompact || maxWidth < 1_080.dp"))
-            assertTrue(file, src.contains("onBack = onClose"))
+        val catalog = source("CatalogHubActivityV030.kt")
+        assertTrue(catalog.contains("maxWidth < 420.dp -> 1"))
+        assertTrue(catalog.contains("maxWidth < 700.dp -> 2"))
+        assertTrue(catalog.contains("else -> 3"))
+        assertTrue(catalog.contains("tiles.chunked(columns)"))
+        assertTrue(catalog.contains("onBack = onClose"))
+        val revision = source("DynamicCatalogHubActivityV030.kt")
+        assertTrue(revision.contains("val compact = maxWidth < 700.dp"))
+        assertTrue(revision.contains("val twoColumn = maxWidth < 1_080.dp"))
+        assertTrue(revision.contains("else if (twoColumn)"))
+        assertTrue(revision.contains("onBack = onClose"))
+        for (src in listOf(catalog, revision)) {
+            assertFalse(src.contains("maxHeight < 600.dp"))
+            assertFalse(src.contains("metrics.isCompact || maxWidth < 1_080.dp"))
         }
     }
 
-    @Test fun settingsHomeIsActionFirstThreeToFourColumnAndKeepsErrorsVisible() {
+    @Test fun settingsHomeIsActionFirstAndKeepsErrorsVisible() {
         val src = source("AdminSettingsActivity.kt")
-        assertTrue(src.contains("maxWidth < 540.dp -> 1"))
-        assertTrue(src.contains("maxWidth < 1_050.dp -> 3"))
-        assertTrue(src.contains("else -> 4"))
-        assertTrue(src.contains("items(filteredDaily.chunked(columns))"))
-        assertTrue(src.contains("items(filteredMaintenance.chunked(columns))"))
-        assertTrue(src.contains("設定異常："))
+        assertTrue(SettingsHomeLayoutV198.columns(480f) == 2)
+        assertTrue(SettingsHomeLayoutV198.columns(800f) == 3)
+        assertTrue(SettingsHomeLayoutV198.columns(1280f) == 3)
+        assertTrue(src.contains("items(visibleEntries.chunked(columns))"))
+        assertTrue(src.contains("showOther -> maintenanceEntries"))
+        assertTrue(src.contains("else -> dailyEntries + otherEntry"))
+        assertTrue(src.contains("要確認："))
         assertFalse(src.contains("AsValueRow(\"未保存変更\""))
         assertTrue(src.contains("onBack = onClose"))
         assertTrue(src.contains("onClick = onLock"))

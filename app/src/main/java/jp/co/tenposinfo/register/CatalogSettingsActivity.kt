@@ -393,6 +393,7 @@ private fun ProductMasterScreen(
     var page by remember { mutableStateOf("1") }
     var slot by remember { mutableStateOf("1") }
     var error by remember { mutableStateOf<String?>(null) }
+    var showProductDetailsV199 by remember { mutableStateOf(false) }
 
     LaunchedEffect(selected?.productId) {
         productId = selected?.productId.orEmpty()
@@ -410,6 +411,7 @@ private fun ProductMasterScreen(
         page = selected?.pageNo?.toString() ?: "1"
         slot = selected?.slotNo?.toString() ?: nextFreeSlot(products).toString()
         error = null
+        showProductDetailsV199 = false
     }
 
     MasterSplitScreen("SCR-600", "商品マスター", onBack, leftWeight = 0.44f, left = {
@@ -427,20 +429,14 @@ private fun ProductMasterScreen(
             }
         }
     }, right = {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             Text(if (selected == null) "商品を追加" else "商品を編集", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = CmNavy)
             Spacer(Modifier.height(10.dp))
             MasterField(productId, { productId = it }, "商品コード", enabled = selected == null)
             MasterField(name, { name = it }, "商品名")
-            MasterField(receiptShortName, { receiptShortName = it.take(60) }, "レシート用短縮名（任意）")
-            MasterField(kana, { kana = it.take(60) }, "かな（検索用・任意）")
             MasterField(barcode, { barcode = it.filterNot(Char::isWhitespace).take(64) }, "バーコード（任意・一意）")
             MasterField(price, { price = it.filter(Char::isDigit).take(8) }, "基準価格（円）", KeyboardType.Number)
             CycleButton("税区分", tax.displayName) { tax = TaxCategory.entries[(tax.ordinal + 1) % TaxCategory.entries.size] }
-            CycleButton("数量方式", quantityMode.displayName) {
-                quantityMode = if (quantityMode == QuantityMode.INTEGER) QuantityMode.DECIMAL else QuantityMode.INTEGER
-            }
-            Text("整数＝通常商品、量り売り＝0.01単位の小数数量を許可します。", color = Color.DarkGray, fontSize = 12.sp)
             CycleButton("部門", departments.firstOrNull { it.id == departmentId }?.name ?: "未設定") {
                 departmentId = nextId(departments.map { it.id }, departmentId)
                 val validGroups = groups.filter { it.departmentId == departmentId }
@@ -450,6 +446,15 @@ private fun ProductMasterScreen(
             CycleButton("グループ", availableGroups.firstOrNull { it.id == groupId }?.name ?: "未設定") {
                 groupId = nextNullableId(availableGroups.map { it.id }, groupId)
             }
+            EnabledCheck(enabled, { enabled = it })
+            SimpleSettingsDetailsV199(showProductDetailsV199) { showProductDetailsV199 = !showProductDetailsV199 }
+            if (showProductDetailsV199) {
+            MasterField(receiptShortName, { receiptShortName = it.take(60) }, "レシート用短縮名（任意）")
+            MasterField(kana, { kana = it.take(60) }, "かな（検索用・任意）")
+            CycleButton("数量方式", quantityMode.displayName) {
+                quantityMode = if (quantityMode == QuantityMode.INTEGER) QuantityMode.DECIMAL else QuantityMode.INTEGER
+            }
+            Text("整数＝通常商品、量り売り＝0.01単位の小数数量を許可します。", color = Color.DarkGray, fontSize = 12.sp)
             CycleButton("ボタン色", color) {
                 val colors = CatalogMasterStore.BUTTON_COLORS.toList().sorted()
                 color = colors[(colors.indexOf(color).coerceAtLeast(0) + 1) % colors.size]
@@ -458,10 +463,11 @@ private fun ProductMasterScreen(
                 Box(Modifier.weight(1f)) { MasterField(page, { page = it.filter(Char::isDigit).take(1) }, "ページ", KeyboardType.Number) }
                 Box(Modifier.weight(1f)) { MasterField(slot, { slot = it.filter(Char::isDigit).take(2) }, "位置1～24", KeyboardType.Number) }
             }
-            EnabledCheck(enabled, { enabled = it })
-            ErrorText(error)
-            Spacer(Modifier.height(14.dp))
-            SaveButton {
+            }
+        }
+        ErrorText(error)
+        Spacer(Modifier.height(6.dp))
+        SaveButton {
                 error = runCatching {
                     store.saveProduct(
                         originalId = selected?.productId,
@@ -485,8 +491,6 @@ private fun ProductMasterScreen(
                     selected = null
                 }.exceptionOrNull()?.message
             }
-            Spacer(Modifier.height(18.dp))
-        }
     })
 }
 

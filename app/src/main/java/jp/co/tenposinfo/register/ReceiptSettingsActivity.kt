@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.material3.Switch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -131,43 +132,10 @@ private fun ReceiptSettingsApp(
                             .padding(16.dp)
                             .verticalScroll(rememberScrollState()),
                     ) {
-                        Text("レシート基本", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = RsNavy)
-                        Spacer(Modifier.height(12.dp))
-
-                        Card(colors = CardDefaults.cardColors(containerColor = RsPaleBlue)) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                                Text("自動発行", fontWeight = FontWeight.Bold, color = RsNavy)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
-                                        checked = receiptAutoPrint,
-                                        onCheckedChange = { receiptAutoPrint = it; message = null },
-                                    )
-                                    Text(if (receiptAutoPrint) "会計確定時に自動発行する" else "自動発行しない")
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                Button(
-                                    onClick = {
-                                        runCatching {
-                                            store.savePrinterConfiguration(
-                                                printer.copy(receiptAutoPrintEnabled = receiptAutoPrint),
-                                                actor,
-                                            )
-                                        }.onSuccess {
-                                            PrinterConfigurationRegistry.reload(context.applicationContext)
-                                            revision++
-                                            message = "レシート自動発行設定を保存しました"
-                                        }.onFailure {
-                                            message = it.message ?: "保存できませんでした"
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = RsBlue),
-                                ) {
-                                    Text("自動発行設定を保存", fontWeight = FontWeight.Bold)
-                                }
-                            }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("レシート自動発行", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                            Switch(checked = receiptAutoPrint, onCheckedChange = { receiptAutoPrint = it; message = null })
                         }
-
                         Spacer(Modifier.height(12.dp))
                         Text("表示項目", fontWeight = FontWeight.Bold, color = RsNavy)
                         listOf(
@@ -208,39 +176,7 @@ private fun ReceiptSettingsApp(
                                 }
                             }
                         }
-                        Button(
-                            onClick = {
-                                runCatching {
-                                    layoutStore.save(
-                                        layout.copy(
-                                            showLogo = showLogo,
-                                            showAddress = showAddress,
-                                            showPhone = showPhone,
-                                            showOperator = showOperator,
-                                            showProductCode = showProductCode,
-                                            reprintAuth = reprintAuth,
-                                        ),
-                                    )
-                                }.onSuccess {
-                                    revision++
-                                    message = "レシート表示設定を保存しました"
-                                }.onFailure {
-                                    message = it.message ?: "レシート表示設定を保存できませんでした"
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = RsBlue),
-                        ) {
-                            Text("表示・再印字設定を保存", fontWeight = FontWeight.Bold)
-                        }
-
                         Spacer(Modifier.height(12.dp))
-                        Text("店舗情報・登録番号", fontWeight = FontWeight.Bold, color = RsNavy)
-                        Text(
-                            "店名、住所、電話、適格請求書登録番号は店舗基本設定から編集します。",
-                            fontSize = 12.sp,
-                            color = Color.DarkGray,
-                        )
                         Spacer(Modifier.height(6.dp))
                         OutlinedButton(
                             onClick = {
@@ -254,21 +190,6 @@ private fun ReceiptSettingsApp(
                             Text("店舗基本設定を開く")
                         }
 
-                        Spacer(Modifier.height(12.dp))
-                        Text("現在の印刷条件", fontWeight = FontWeight.Bold, color = RsNavy)
-                        Text("用紙幅：${printer.paperWidthMm}mm")
-                        Text("印字幅：${printer.printableDotWidth}dot")
-                        Text("プリンター：${printer.profile.displayName}")
-                        Spacer(Modifier.height(6.dp))
-
-                        message?.let {
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                it,
-                                color = if (it.contains("保存しました")) RsGreen else RsDanger,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
                     }
                 }
 
@@ -297,6 +218,50 @@ private fun ReceiptSettingsApp(
                         ReceiptStampSettingsPanelV136()
                         Spacer(Modifier.height(18.dp))
                     }
+                }
+            }
+            if (!showDetails) {
+                Row(
+                    Modifier.fillMaxWidth().background(RegisterSecondaryActionBarColorV159).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        message.orEmpty(), modifier = Modifier.weight(1f),
+                        color = if (message?.startsWith("保存しました") == true) RsGreen else RsDanger,
+                    )
+                    Button(
+                        onClick = {
+                            var autoSaved = false
+                            runCatching {
+                                // Each store has its own persistence boundary. Do not discard
+                                // the other draft if only one save succeeds.
+                                val printer = store.loadPrinterConfiguration()
+                                if (printer.receiptAutoPrintEnabled != receiptAutoPrint) {
+                                    store.savePrinterConfiguration(
+                                        printer.copy(receiptAutoPrintEnabled = receiptAutoPrint), actor,
+                                    )
+                                    autoSaved = true
+                                    PrinterConfigurationRegistry.reload(context.applicationContext)
+                                }
+                                val currentLayout = layoutStore.load()
+                                val updated = currentLayout.copy(
+                                    showLogo = showLogo, showAddress = showAddress, showPhone = showPhone,
+                                    showOperator = showOperator, showProductCode = showProductCode,
+                                    reprintAuth = reprintAuth,
+                                )
+                                if (updated != currentLayout) layoutStore.save(updated)
+                            }.onSuccess {
+                                revision++
+                                message = "保存しました"
+                            }.onFailure {
+                                message = (if (autoSaved) "自動発行は保存済み。残りの設定を保存できません: " else "保存できません: ") +
+                                    (it.message ?: "不明なエラー")
+                            }
+                        },
+                        modifier = Modifier.width(140.dp).height(52.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = RsBlue),
+                    ) { Text("保存", fontWeight = FontWeight.Bold) }
                 }
             }
         }

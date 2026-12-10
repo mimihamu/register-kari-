@@ -11,7 +11,7 @@ class V137PosMinimalCdSettingsLayoutTest {
 
     @Test fun importantOperationsRemainVisibleWithoutMultipleExplanations() {
         for (name in listOf(
-            "Text(\"顧客表示\"", "ペアリング受付を開始（2分）",
+            "Text(\"顧客表示を使う\"", "ペアリング受付を開始（2分）",
             "Text(\"表示デザイン\"", "Text(\"保存\")",
         )) assertTrue(name, source.contains(name))
         assertFalse(source.contains("顧客表示は任意機能です。OFFでも販売・会計は継続します。"))

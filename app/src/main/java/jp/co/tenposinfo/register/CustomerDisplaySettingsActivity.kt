@@ -192,8 +192,8 @@ private fun CustomerDisplaySettingsScreen(
                 .weight(1f)
                 .background(Color(0xFFF4F7FA))
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
 
@@ -238,7 +238,7 @@ private fun CustomerDisplaySettingsScreen(
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Switch(checked = enabled, onCheckedChange = { enabled = it })
-                    Text("顧客表示", fontWeight = FontWeight.Bold)
+                    Text("顧客表示を使う", fontWeight = FontWeight.Bold)
                 }
                 OutlinedTextField(
                     value = storeName,
@@ -438,8 +438,9 @@ private fun CustomerDisplaySettingsScreen(
             }
         }
 
+        }
         message?.let {
-            Text(it, color = if (it.startsWith("保存") || it.contains("コピー"))
+            Text(it, modifier = Modifier.padding(horizontal = 12.dp), color = if (it.startsWith("保存") || it.contains("コピー"))
                 Color(0xFF1B5E20) else Color(0xFFC62828), fontWeight = FontWeight.Bold)
         }
         Button(
@@ -451,9 +452,8 @@ private fun CustomerDisplaySettingsScreen(
                     message = if (enabled) "保存しました" else "停止しました"
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).height(52.dp),
         ) { Text("保存") }
-        }
     }
 }
 

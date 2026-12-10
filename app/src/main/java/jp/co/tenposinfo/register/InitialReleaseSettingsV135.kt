@@ -7,6 +7,9 @@ import android.view.Window
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -501,7 +504,8 @@ private fun StoreBasicScreenV135(store: InitialReleaseSettingsStoreV135, actor: 
     var message by remember { mutableStateOf<String?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
-    Column(Modifier.fillMaxSize().padding(18.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SettingTextFieldV135("店舗コード", value.storeCode, { value = value.copy(storeCode = it) }, "初回確定後は変更不可")
         SettingTextFieldV135("店舗名", value.storeName, { value = value.copy(storeName = it) })
         SettingTextFieldV135("支店名", value.branchName, { value = value.copy(branchName = it) })
@@ -520,6 +524,8 @@ private fun StoreBasicScreenV135(store: InitialReleaseSettingsStoreV135, actor: 
                 })
             }
         }
+        }
+        Spacer(Modifier.height(6.dp))
         SaveRowV135(message) {
             runCatching { store.saveStore(value, actor) }
                 .onSuccess { value = it; message = "保存しました" }
@@ -534,7 +540,8 @@ private fun SalesOperationScreenV135(store: InitialReleaseSettingsStoreV135, act
     var message by remember { mutableStateOf<String?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
-    Column(Modifier.fillMaxSize().padding(18.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().padding(12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         EnumCycleRowV135("置数方式", value.quantityInputMode) { value = value.copy(quantityInputMode = it) }
         BoolRowV135("同一商品を行統合", value.mergeSameItem) { value = value.copy(mergeSameItem = it) }
         BoolRowV135("リピートキー", value.repeatKeyEnabled) { value = value.copy(repeatKeyEnabled = it) }
@@ -554,6 +561,8 @@ private fun SalesOperationScreenV135(store: InitialReleaseSettingsStoreV135, act
         BoolRowV135("取引中の担当者切替", value.operatorSwitchInCart) { value = value.copy(operatorSwitchInCart = it) }
         NumericSettingV135("操作音量", value.soundLevel) { value = value.copy(soundLevel = it) }
         }
+        }
+        Spacer(Modifier.height(6.dp))
         SaveRowV135(message) {
             runCatching { store.saveSales(value, actor) }
                 .onSuccess { value = it; message = "保存しました" }
@@ -568,7 +577,8 @@ private fun BusinessSettingsScreenV135(store: InitialReleaseSettingsStoreV135, a
     var message by remember { mutableStateOf<String?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
-    Column(Modifier.fillMaxSize().padding(18.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().padding(12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BoolRowV135("伝票番号自動採番", value.checkAutoNumber) { value = value.copy(checkAutoNumber = it) }
         EnumCycleRowV135("営業日決定", value.businessDateMode) { value = value.copy(businessDateMode = it) }
         BoolRowV135("Z精算後の自動バックアップ", value.autoBackupAfterSettlement) { value = value.copy(autoBackupAfterSettlement = it) }
@@ -588,6 +598,8 @@ private fun BusinessSettingsScreenV135(store: InitialReleaseSettingsStoreV135, a
         }
         EnumCycleRowV135("0円項目印字", value.zeroItemsPrint) { value = value.copy(zeroItemsPrint = it) }
         }
+        }
+        Spacer(Modifier.height(6.dp))
         SaveRowV135(message) {
             runCatching { store.saveBusiness(value, actor) }
                 .onSuccess { value = it; message = "保存しました" }
@@ -602,7 +614,8 @@ private fun DeviceSettingsScreenV135(store: InitialReleaseSettingsStoreV135, act
     var value by remember { mutableStateOf(store.loadDevice()) }
     var message by remember { mutableStateOf<String?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BoolRowV135("販売中は画面を消灯しない", value.keepScreenOn) { value = value.copy(keepScreenOn = it) }
         BoolRowV135("操作音を有効", value.operationSoundEnabled) { value = value.copy(operationSoundEnabled = it) }
         BoolRowV135("更新確認を有効", value.automaticUpdateCheck) { value = value.copy(automaticUpdateCheck = it) }
@@ -622,6 +635,8 @@ private fun DeviceSettingsScreenV135(store: InitialReleaseSettingsStoreV135, act
             onClick = { context.startActivity(Intent(context, DataProtectionActivity::class.java)) },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("容量・データ保全を確認") }
+        }
+        Spacer(Modifier.height(6.dp))
         SaveRowV135(message) {
             runCatching { store.saveDevice(value, actor) }
                 .onSuccess {
@@ -742,10 +757,18 @@ private fun Enum<*>.settingsDisplayNameV136(): String = when (this) {
 private inline fun <reified T : Enum<T>> EnumCycleRowV135(label: String, value: T, crossinline onChange: (T) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-        OutlinedButton(onClick = {
-            val values = enumValues<T>()
-            onChange(values[(value.ordinal + 1) % values.size])
-        }) { Text(value.settingsDisplayNameV136()) }
+        var expanded by remember { mutableStateOf(false) }
+        Box {
+            OutlinedButton(onClick = { expanded = true }) { Text(value.settingsDisplayNameV136()) }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                enumValues<T>().forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option.settingsDisplayNameV136()) },
+                        onClick = { expanded = false; onChange(option) },
+                    )
+                }
+            }
+        }
     }
 }
 

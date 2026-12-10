@@ -614,7 +614,6 @@ private fun OperatorMasterScreen(
                                 Text(operator.role.displayName, color = AsNavy)
                             }
                             Text("${operator.code} / ${if (operator.enabled) "有効" else "停止"}", color = if (operator.enabled) AsGreen else AsDanger)
-                            Text("権限 ${operator.permissions.size}件", color = Color.Gray, fontSize = 13.sp)
                         }
                     }
                 }
@@ -633,7 +632,8 @@ private fun OperatorMasterScreen(
             }
 
             AsPanel(Modifier.weight(1.1f).fillMaxHeight()) {
-                Text(if (selected == null) "担当者を追加" else "担当者を編集", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = AsNavy)
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Text(if (selected == null) "担当者を追加" else "担当者を編集", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = AsNavy)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(code, { code = it.uppercase().take(20) }, label = { Text("担当者コード") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
@@ -673,7 +673,8 @@ private fun OperatorMasterScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(6.dp))
                 Button(
                     onClick = {
                         val result = runCatching {
@@ -903,12 +904,11 @@ private fun PrinterSettingsScreen(
     }
 
     var showRoutesV150 by remember { mutableStateOf(false) }
+    var showPrinterDetailsV199 by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         AsHeader("SCR-660", "プリンター・ドロア設定", profile.displayName, onBack = onBack)
         Row(Modifier.weight(1f).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             AsPanel(Modifier.fillMaxSize()) {
-                Text("接続・機種設定", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = AsNavy)
-                Spacer(Modifier.height(8.dp))
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     Text("登録プリンター", fontWeight = FontWeight.Bold, color = AsNavy)
                     profiles.forEach { candidate ->
@@ -918,9 +918,9 @@ private fun PrinterSettingsScreen(
                         ) {
                             Text(
                                 if (candidate.printerId == selectedPrinterId) {
-                                    "● ${candidate.name}  ${candidate.paperWidthMm}mm  [${candidate.printerId}]"
+                                    "● ${candidate.name}  ${candidate.paperWidthMm}mm"
                                 } else {
-                                    "${candidate.name}  ${candidate.paperWidthMm}mm  [${candidate.printerId}]"
+                                    "${candidate.name}  ${candidate.paperWidthMm}mm"
                                 },
                             )
                         }
@@ -957,50 +957,10 @@ private fun PrinterSettingsScreen(
                         ) { Text("選択プリンター削除") }
                     }
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = { showRoutesV150 = !showRoutesV150 },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                    ) { Text(if (showRoutesV150) "文書別出力先を閉じる" else "文書別出力先の詳細") }
-                    if (showRoutesV150) {
-                    Text("文書別の既定出力先", fontWeight = FontWeight.Bold, color = AsNavy)
-                    Text(
-                        "58mmと80mmを同時登録できます。文書ごとに送信先を選択してください。",
-                        color = Color.Gray,
-                        fontSize = 12.sp,
-                    )
-                    DocumentPrintKindV136.entries.forEach { kind ->
-                        Text(kind.displayName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        profiles.chunked(2).forEach { rowProfiles ->
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                rowProfiles.forEach { candidate ->
-                                    AsChoiceButton(
-                                        candidate.name,
-                                        routes[kind] == candidate.printerId,
-                                        Modifier.weight(1f),
-                                    ) {
-                                        runCatching {
-                                            profileStore.setDefault(kind, candidate.printerId, actorName)
-                                            refreshProfiles()
-                                            if (kind == DocumentPrintKindV136.SALE_RECEIPT) {
-                                                PrinterConfigurationRegistry.reload(context.applicationContext)
-                                            }
-                                        }.onSuccess {
-                                            message = "${kind.displayName}の出力先を${candidate.name}に変更しました"
-                                        }.onFailure {
-                                            message = it.message ?: "出力先を変更できませんでした"
-                                        }
-                                    }
-                                }
-                                if (rowProfiles.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                        }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = enabled, onCheckedChange = { enabled = it })
+                        Text("このプリンターを実印刷に使用")
                     }
-
-                    }
-                    Spacer(Modifier.height(10.dp))
                     OutlinedTextField(name, { name = it.take(40) }, label = { Text("プリンター名") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
                     Text("接続方式", fontWeight = FontWeight.Bold, color = AsNavy)
@@ -1100,7 +1060,62 @@ private fun PrinterSettingsScreen(
                             ) { profile = candidate }
                         }
                     }
+                    Text("用紙幅", fontWeight = FontWeight.Bold, color = AsNavy)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AsChoiceButton("58mm", paperWidth == 58, Modifier.weight(1f)) { selectPaper(58) }
+                        AsChoiceButton("80mm", paperWidth == 80, Modifier.weight(1f)) { selectPaper(80) }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = drawerEnabled, onCheckedChange = { drawerEnabled = it })
+                        Text("プリンター接続ドロアを使用")
+                    }
+                    SimpleSettingsDetailsV199(showPrinterDetailsV199) { showPrinterDetailsV199 = !showPrinterDetailsV199 }
+                    if (showPrinterDetailsV199) {
                     Text(profile.description, color = Color.Gray, fontSize = 13.sp)
+                    OutlinedButton(
+                        onClick = { showRoutesV150 = !showRoutesV150 },
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                    ) { Text(if (showRoutesV150) "文書別出力先を閉じる" else "文書別出力先の詳細") }
+                    if (showRoutesV150) {
+                    Text("文書別の既定出力先", fontWeight = FontWeight.Bold, color = AsNavy)
+                    Text(
+                        "58mmと80mmを同時登録できます。文書ごとに送信先を選択してください。",
+                        color = Color.Gray,
+                        fontSize = 12.sp,
+                    )
+                    DocumentPrintKindV136.entries.forEach { kind ->
+                        Text(kind.displayName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        profiles.chunked(2).forEach { rowProfiles ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                rowProfiles.forEach { candidate ->
+                                    AsChoiceButton(
+                                        candidate.name,
+                                        routes[kind] == candidate.printerId,
+                                        Modifier.weight(1f),
+                                    ) {
+                                        runCatching {
+                                            profileStore.setDefault(kind, candidate.printerId, actorName)
+                                            refreshProfiles()
+                                            if (kind == DocumentPrintKindV136.SALE_RECEIPT) {
+                                                PrinterConfigurationRegistry.reload(context.applicationContext)
+                                            }
+                                        }.onSuccess {
+                                            message = "${kind.displayName}の出力先を${candidate.name}に変更しました"
+                                        }.onFailure {
+                                            message = it.message ?: "出力先を変更できませんでした"
+                                        }
+                                    }
+                                }
+                                if (rowProfiles.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Spacer(Modifier.height(8.dp))
                     Text("レシート発行", fontWeight = FontWeight.Bold, color = AsNavy)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1113,11 +1128,7 @@ private fun PrinterSettingsScreen(
                     Spacer(Modifier.height(8.dp))
                     DocumentPrintSettingsPanelV136(receiptAutoPrintEnabled = receiptAutoPrint)
                     Spacer(Modifier.height(8.dp))
-                    Text("用紙幅・印字幅・紙送り・カット", fontWeight = FontWeight.Bold, color = AsNavy)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AsChoiceButton("58mm", paperWidth == 58, Modifier.weight(1f)) { selectPaper(58) }
-                        AsChoiceButton("80mm", paperWidth == 80, Modifier.weight(1f)) { selectPaper(80) }
-                    }
+                    Text("印字幅・紙送り・カット", fontWeight = FontWeight.Bold, color = AsNavy)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = printableDotWidth,
@@ -1157,10 +1168,6 @@ private fun PrinterSettingsScreen(
                     Spacer(Modifier.height(8.dp))
                     Text("キャッシュドロア", fontWeight = FontWeight.Bold, color = AsNavy)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = drawerEnabled, onCheckedChange = { drawerEnabled = it })
-                        Text("プリンター接続ドロアを使用")
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = drawerOpenOnCash, onCheckedChange = { drawerOpenOnCash = it }, enabled = drawerEnabled)
                         Text("現金会計")
                         Spacer(Modifier.width(12.dp))
@@ -1195,9 +1202,6 @@ private fun PrinterSettingsScreen(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = enabled, onCheckedChange = { enabled = it })
-                        Text("このプリンターを実印刷に使用")
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -1252,13 +1256,13 @@ private fun PrinterSettingsScreen(
                         modifier = Modifier.weight(1f).height(54.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AsGreen),
                     ) { Text("テスト印刷", fontWeight = FontWeight.Bold) }
-                    Button(
+                    if (showPrinterDetailsV199) Button(
                         onClick = { executeTest("4文書テスト印刷") { store.testFourDocuments(it) } },
                         enabled = !testing,
                         modifier = Modifier.weight(1f).height(54.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AsGreen),
                     ) { Text("4文書テスト", fontWeight = FontWeight.Bold) }
-                    Button(
+                    if (showPrinterDetailsV199) Button(
                         onClick = { executeTest("ドロアテスト") { store.testDrawer(it, actorName) } },
                         enabled = !testing && drawerEnabled,
                         modifier = Modifier.weight(1f).height(54.dp),

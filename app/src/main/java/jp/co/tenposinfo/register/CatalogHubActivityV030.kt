@@ -139,58 +139,30 @@ private fun CatalogHubScreenV030(
     Column(Modifier.fillMaxSize()) {
         CatalogHubHeaderV030(metrics, onClose)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val compact = maxWidth < 700.dp
-            val twoColumn = maxWidth < 1_080.dp
-            val contentModifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(metrics.screenPaddingDp.dp)
-            Column(contentModifier, verticalArrangement = Arrangement.spacedBy(metrics.panelGapDp.dp)) {
-                if (compact) {
-                    CatalogHubSummaryV030(
-                        modifier = Modifier.fillMaxWidth(),
-                        productCount = productCount,
-                        departmentCount = departmentCount,
-                        groupCount = groupCount,
-                        activeProfileName = activeProfileName,
-                    )
-                    CatalogHubTileV030("SCR-600", "商品マスター", "商品コード・名称・価格・税区分・所属", CatalogHubPaleBlueV030, onProducts, Modifier.fillMaxWidth())
-                    CatalogHubTileV030("SCR-610", "部門マスター", "商品が所属する部門", CatalogHubPaleGreenV030, onDepartments, Modifier.fillMaxWidth())
-                    CatalogHubTileV030("SCR-610", "グループマスター", "部門配下の分析・表示グループ", CatalogHubPaleYellowV030, onGroups, Modifier.fillMaxWidth())
-                    CatalogHubTileV030("SCR-620", "商品ボタン配置", "最大9ページ・各24ボタン", Color(0xFFE8EAF6), onLayout, Modifier.fillMaxWidth())
-                    CatalogHubTileV030("SCR-630A", "税区分マスター", "非課税・標準税率・軽減税率・内外税", Color(0xFFFFE8E8), onTaxes, Modifier.fillMaxWidth())
-                    CatalogHubTileV030("SCR-631", "販売プロファイル", "時間帯別価格・税区分", Color(0xFFEDE7F6), onProfiles, Modifier.fillMaxWidth())
-                } else if (twoColumn) {
+            val columns = when {
+                maxWidth < 420.dp -> 1
+                maxWidth < 700.dp -> 2
+                else -> 3
+            }
+            val tiles = listOf(
+                Triple("商品マスター", CatalogHubPaleBlueV030, onProducts),
+                Triple("商品ボタン配置", Color(0xFFE8EAF6), onLayout),
+                Triple("部門マスター", CatalogHubPaleGreenV030, onDepartments),
+                Triple("グループマスター", CatalogHubPaleYellowV030, onGroups),
+                Triple("税区分マスター", Color(0xFFFFE8E8), onTaxes),
+                Triple("販売プロファイル", Color(0xFFEDE7F6), onProfiles),
+            )
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(metrics.screenPaddingDp.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.panelGapDp.dp),
+            ) {
+                tiles.chunked(columns).forEach { entries ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.panelGapDp.dp)) {
-                        CatalogHubSummaryV030(Modifier.weight(1f), productCount, departmentCount, groupCount, activeProfileName)
-                        CatalogHubTileV030("SCR-600", "商品マスター", "", CatalogHubPaleBlueV030, onProducts, Modifier.weight(1f))
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.panelGapDp.dp)) {
-                        CatalogHubTileV030("SCR-610", "部門マスター", "", CatalogHubPaleGreenV030, onDepartments, Modifier.weight(1f))
-                        CatalogHubTileV030("SCR-610", "グループマスター", "", CatalogHubPaleYellowV030, onGroups, Modifier.weight(1f))
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.panelGapDp.dp)) {
-                        CatalogHubTileV030("SCR-620", "商品ボタン配置", "", Color(0xFFE8EAF6), onLayout, Modifier.weight(1f))
-                        CatalogHubTileV030("SCR-630A", "税区分マスター", "", Color(0xFFFFE8E8), onTaxes, Modifier.weight(1f))
-                    }
-                    CatalogHubTileV030("SCR-631", "販売プロファイル", "", Color(0xFFEDE7F6), onProfiles, Modifier.fillMaxWidth())
-                } else {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.panelGapDp.dp)) {
-                        CatalogHubSummaryV030(
-                            modifier = Modifier.weight(1f).heightIn(min = 150.dp),
-                            productCount = productCount,
-                            departmentCount = departmentCount,
-                            groupCount = groupCount,
-                            activeProfileName = activeProfileName,
-                        )
-                        CatalogHubTileV030("SCR-600", "商品マスター", "商品コード・名称・価格・税区分・所属", CatalogHubPaleBlueV030, onProducts, Modifier.weight(1f))
-                        CatalogHubTileV030("SCR-610", "部門マスター", "商品が所属する部門", CatalogHubPaleGreenV030, onDepartments, Modifier.weight(1f))
-                        CatalogHubTileV030("SCR-610", "グループマスター", "部門配下の分析・表示グループ", CatalogHubPaleYellowV030, onGroups, Modifier.weight(1f))
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.panelGapDp.dp)) {
-                        CatalogHubTileV030("SCR-620", "商品ボタン配置", "最大9ページ・各24ボタン", Color(0xFFE8EAF6), onLayout, Modifier.weight(1f))
-                        CatalogHubTileV030("SCR-630A", "税区分マスター", "非課税・標準税率・軽減税率・内外税", Color(0xFFFFE8E8), onTaxes, Modifier.weight(1f))
-                        CatalogHubTileV030("SCR-631", "販売プロファイル", "時間帯別価格・税区分", Color(0xFFEDE7F6), onProfiles, Modifier.weight(1f))
+                        entries.forEach { (title, background, action) ->
+                            CatalogHubTileV030("", title, "", background, action, Modifier.weight(1f))
+                        }
+                        repeat(columns - entries.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
                 Button(
@@ -198,7 +170,7 @@ private fun CatalogHubScreenV030(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = CatalogHubNavyV030),
                 ) {
-                    Text("SCR-270  任意税率・メニュー改定", fontWeight = FontWeight.Bold)
+                    Text("任意税率・メニュー改定", fontWeight = FontWeight.Bold)
                 }
 
             }
@@ -244,7 +216,7 @@ private fun CatalogHubTileV030(
 ) {
     val metrics = rememberRegisterResponsiveMetrics()
     Card(
-        modifier = modifier.heightIn(min = 132.dp).clickable(onClick = onClick),
+        modifier = modifier.heightIn(min = 76.dp).clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = background),
         border = BorderStroke(1.dp, CatalogHubBorderV030),
         shape = RoundedCornerShape(10.dp),

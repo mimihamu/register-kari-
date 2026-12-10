@@ -159,8 +159,8 @@ android {
         // v1.85 previous build: versionCode 205 / versionName 1.34.41-dev.1
         // v1.86 previous: versionCode 206 / versionName 1.34.42-dev.1
         // v1.87 previous: versionCode 207 / versionName 1.34.43-dev.1
-        versionCode = 218
-        versionName = "1.34.54-dev.1"
+        versionCode = 219
+        versionName = "1.34.55-dev.1"
         manifestPlaceholders["appLabel"] = "つぐレジ"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

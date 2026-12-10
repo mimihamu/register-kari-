@@ -4,6 +4,8 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -85,6 +87,7 @@ private fun SyncSettingsApp(onClose: () -> Unit) {
     var automatic by remember { mutableStateOf(initial.automaticStaging) }
     var folderName by remember { mutableStateOf(initial.folderName) }
     var message by remember { mutableStateOf<String?>(null) }
+    var showSyncDetailsV199 by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) { onDispose { store.close() } }
 
@@ -102,11 +105,11 @@ private fun SyncSettingsApp(onClose: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Card(
-                        Modifier.width(380.dp).fillMaxHeight(),
+                        Modifier.weight(if (showSyncDetailsV199) 0.9f else 1f).fillMaxHeight(),
                         colors = CardDefaults.cardColors(containerColor = Color.White),
                         border = BorderStroke(1.dp, SyBorder),
                     ) {
-                        Column(Modifier.fillMaxSize().padding(16.dp)) {
+                        Column(Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState())) {
                             Text("Google Drive・同期設定", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = SyNavy)
                             Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -141,6 +144,20 @@ private fun SyncSettingsApp(onClose: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth().height(50.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = SyBlue),
                             ) { Text("Google Driveの送信フォルダを選択") }
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    val count = store.stagePending(500)
+                                    DriveOutboxScheduler.enqueueNow(context.applicationContext)
+                                    refresh++
+                                    message = "$count 件の未送信データをフォルダ送信キューに登録しました"
+                                },
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                            ) { Text("未送信データを今すぐ送信") }
+                            Text(directStatus.lastMessage, fontSize = 13.sp)
+                            if (message != null) Text(message!!, color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold)
+                            SimpleSettingsDetailsV199(showSyncDetailsV199) { showSyncDetailsV199 = !showSyncDetailsV199 }
+                            if (showSyncDetailsV199) {
                             OutlinedButton(
                                 onClick = {
                                     context.startActivity(Intent(context, GoogleDriveEasyConnectActivity::class.java))
@@ -154,16 +171,6 @@ private fun SyncSettingsApp(onClose: () -> Unit) {
                                 },
                                 modifier = Modifier.fillMaxWidth().height(46.dp),
                             ) { Text("初期設定ガイド・詳細") }
-                            Spacer(Modifier.height(10.dp))
-                            OutlinedButton(
-                                onClick = {
-                                    val count = store.stagePending(500)
-                                    DriveOutboxScheduler.enqueueNow(context.applicationContext)
-                                    refresh++
-                                    message = "$count 件の未送信データをフォルダ送信キューに登録しました"
-                                },
-                                modifier = Modifier.fillMaxWidth().height(50.dp),
-                            ) { Text("未送信データを今すぐ送信") }
                             Spacer(Modifier.height(8.dp))
                             OutlinedButton(
                                 onClick = {
@@ -197,11 +204,7 @@ private fun SyncSettingsApp(onClose: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                             Text("端末内の送信準備フォルダ", fontWeight = FontWeight.Bold, color = SyNavy)
                             Text(store.stagingRoot().absolutePath, fontSize = 12.sp, color = Color.DarkGray)
-                            if (message != null) {
-                                Spacer(Modifier.height(10.dp))
-                                Text(message!!, color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold)
-                            }
-                            Spacer(Modifier.weight(1f))
+                            Spacer(Modifier.height(8.dp))
                             Card(colors = CardDefaults.cardColors(containerColor = SyPaleGreen)) {
                                 Text(
                                     "販売確定時は、売上・明細・支払・税スナップショット・印刷キュー・ジャーナル・未送信キューを同一SQLiteトランザクションで保存します。Google Driveは同期経路であり、唯一の原本にはしません。",
@@ -209,10 +212,11 @@ private fun SyncSettingsApp(onClose: () -> Unit) {
                                     fontSize = 13.sp,
                                 )
                             }
+                            }
                         }
                     }
 
-                    Card(
+                    if (showSyncDetailsV199) Card(
                         Modifier.weight(1f).fillMaxHeight(),
                         colors = CardDefaults.cardColors(containerColor = Color.White),
                         border = BorderStroke(1.dp, SyBorder),

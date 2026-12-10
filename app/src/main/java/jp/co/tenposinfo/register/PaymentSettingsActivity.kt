@@ -117,8 +117,8 @@ private fun PaymentSettingsScreen(
                     shape = RoundedCornerShape(10.dp),
                 ) {
                     Column(Modifier.fillMaxSize().padding(16.dp)) {
-                        Text("支払方法・表示順", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = PsNavy)
-                        Text("現金は常時有効です。", color = PsNavy)
+                        Text("使う支払方法を選択", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PsNavy)
+                        Text("現金は常時有効です。", color = PsNavy, fontSize = 12.sp)
                         Spacer(Modifier.height(10.dp))
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             items(rows, key = { it.method.name }) { row ->
@@ -148,6 +148,13 @@ private fun PaymentSettingsScreen(
                                                 fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.weight(1f),
                                             )
+                                            OutlinedButton(onClick = {
+                                                expandedMethod = if (expandedMethod == row.method) null else row.method
+                                            }) { Text(if (expandedMethod == row.method) "閉じる" else "詳細") }
+                                        }
+                                        if (expandedMethod == row.method) {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("表示順", modifier = Modifier.weight(1f))
                                             OutlinedButton(
                                                 onClick = { move(row.method, -1) },
                                                 enabled = row.method != PaymentMethod.CASH && rows.indexOf(row) > 1,
@@ -158,14 +165,6 @@ private fun PaymentSettingsScreen(
                                                 enabled = row.method != PaymentMethod.CASH && rows.indexOf(row) in 1 until rows.lastIndex,
                                             ) { Text("下へ") }
                                         }
-                                        OutlinedButton(
-                                            onClick = {
-                                                expandedMethod = if (expandedMethod == row.method) null else row.method
-                                            },
-                                        ) {
-                                            Text(if (expandedMethod == row.method) "詳細を閉じる" else "詳細")
-                                        }
-                                        if (expandedMethod == row.method) {
                                         OutlinedTextField(
                                             value = row.receiptName,
                                             onValueChange = { value ->
