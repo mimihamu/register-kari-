@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -192,7 +193,7 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
                             Text("保存先", color = EbsNavy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 destinationLabel ?: "未選択",
-                                color = if (destinationPermission) EbsGreen else EbsRed,
+                                color = if (destinationPermission) EbsGreen else if (treeUriText == null && !enabled) Color.DarkGray else EbsRed,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 18.sp,
                             )
@@ -202,7 +203,7 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
                                     destinationPermission -> "永続書込権限：有効"
                                     else -> "永続書込権限：失効。保存先を選び直してください。"
                                 },
-                                color = if (destinationPermission) EbsGreen else EbsRed,
+                                color = if (destinationPermission) EbsGreen else if (treeUriText == null && !enabled) Color.DarkGray else EbsRed,
                             )
                             // 保存先URIは機密を含む場合があるため、通常画面には表示しない。
                             Row(
@@ -374,20 +375,20 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
                 }
             }
 
-            Row(
-                Modifier.fillMaxWidth().height(76.dp).background(RegisterSecondaryActionBarColorV159)
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                Modifier.fillMaxWidth().background(RegisterSecondaryActionBarColorV159)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 message?.let {
-                    Spacer(Modifier.width(18.dp))
                     Text(
                         it,
-                        color = if (it.startsWith("保存") || it.contains("要求") || it.contains("更新")) EbsGreen else EbsRed,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 48.dp)
+                            .verticalScroll(rememberScrollState()),
+                        color = if (it.startsWith("保存しました") || it.startsWith("設定を保存し、") || it == "実行状態を更新しました。") EbsGreen else if (it.startsWith("保存先を選択しました") || it.startsWith("保存先を解除しました")) EbsNavy else EbsRed,
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                Spacer(Modifier.weight(1f))
                 Button(
                     onClick = {
                         val saved = currentDraft(reportError = true)?.let(store::save) ?: return@Button
@@ -410,7 +411,7 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
                             "保存しました。外部自動保存はOFFです。"
                         }
                     },
-                    modifier = Modifier.width(260.dp).height(54.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = EbsBlue),
                 ) { Text("設定を保存", fontWeight = FontWeight.Bold) }
             }

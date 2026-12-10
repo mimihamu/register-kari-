@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -161,15 +162,10 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
                 Column(contentModifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("定期バックアップ", color = AbsNavy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Text("1日1回の暗号化バックアップは常時有効", color = AbsGreen, fontWeight = FontWeight.Bold)
                             Text("Z精算後バックアップは常時有効", color = AbsGreen, fontWeight = FontWeight.Bold)
                             Text(
-                                "端末の空き容量とバッテリー残量が安全な時にWorkManagerが実行します。指定時刻は目安で、端末停止中は次回起動後に遅れて実行されます。",
-                                color = Color.DarkGray,
-                            )
-                            Text(
-                                "BKP-001に従い、毎日の定期バックアップとZ精算確定後バックアップは停止できません。指定曜日設定は互換情報として保持しますが、毎日バックアップを置き換えません。",
+                                "実行時刻は目安です。端末停止中や容量・電池不足時は遅れて実行されます。",
                                 color = Color.DarkGray,
                             )
                             OutlinedTextField(
@@ -181,8 +177,8 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Text(
-                                "次回予定（目安）：${formatBackupSchedule(preview ?: System.currentTimeMillis())}",
-                                color = AbsGreen,
+                                preview?.let { "次回予定（目安）：${formatBackupSchedule(it)}" } ?: "入力値を確認してください",
+                                color = if (preview != null) AbsGreen else AbsRed,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -191,7 +187,7 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("保存世代", color = AbsNavy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("自動バックアップは7～365世代で保持し、初期値は30世代です。容量閾値を超えた場合は古い成功世代から削除します。手動作成・復元予約中は保護します。")
+                            Text("初期値30世代。容量不足時は古い成功世代から整理します。手動作成・復元予約中は保護します。")
                             OutlinedTextField(
                                 value = retentionGenerationsText,
                                 onValueChange = { retentionGenerationsText = it.filter(Char::isDigit).take(3); message = null },
@@ -249,7 +245,7 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("外部自動保存", color = AbsNavy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("Google Drive・USB・端末フォルダへ内部バックアップを自動複製します。外部保存に失敗しても内部バックアップとZ精算結果は維持します。")
+                            Text("外部保存に失敗しても、内部バックアップとZ精算結果は維持します。")
                             OutlinedButton(
                                 onClick = { context.startActivity(Intent(context, ExternalBackupSettingsActivity::class.java)) },
                                 modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -259,15 +255,20 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
                 }
             }
 
-            Row(
-                Modifier.fillMaxWidth().height(76.dp).background(RegisterSecondaryActionBarColorV159).padding(horizontal = 18.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                Modifier.fillMaxWidth().background(RegisterSecondaryActionBarColorV159)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 message?.let {
-                    Spacer(Modifier.width(18.dp))
-                    Text(it, color = if (it.startsWith("保存")) AbsGreen else AbsRed, fontWeight = FontWeight.Bold)
+                    Text(
+                        it,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 48.dp)
+                            .verticalScroll(rememberScrollState()),
+                        color = if (it.startsWith("保存しました")) AbsGreen else AbsRed,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
-                Spacer(Modifier.weight(1f))
                 Button(
                     onClick = {
                         val settings = draft(reportError = true) ?: return@Button
@@ -287,7 +288,7 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
                             "保存しました。次回予定 ${formatBackupSchedule(it)}"
                         } ?: "保存しました。毎日バックアップを再登録しました。"
                     },
-                    modifier = Modifier.width(260.dp).height(54.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AbsBlue),
                 ) { Text("設定を保存", fontWeight = FontWeight.Bold) }
             }
