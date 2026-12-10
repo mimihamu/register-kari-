@@ -26,6 +26,19 @@ class V136CatalogScreenIdContractTest {
             assertTrue("catalog editor missing $id $title", settings.contains("\"$id\", \"$title\""))
         }
 
+        // IDs remain internal metadata; the visible title must stay free of IDs.
+        assertTrue(hub.contains("CatalogHubTileV030(screenId, title,"))
+        val tile = hub.substringAfter("private fun CatalogHubTileV030(")
+            .substringBefore("private fun CatalogHubValueV030(")
+        assertTrue(tile.contains("Text(title,"))
+        assertFalse(tile.contains("Text(screenId"))
+        listOf(
+            "PRODUCTS" to "onProducts", "DEPARTMENTS" to "onDepartments",
+            "GROUPS" to "onGroups", "LAYOUT" to "onLayout",
+            "TAXES" to "onTaxes", "PROFILES" to "onProfiles",
+        ).forEach { (destination, action) ->
+            assertTrue(hub.contains("$action = { context.startActivity(CatalogNavigationContractV030.intent(context, CatalogNavigationContractV030.$destination)) }"))
+        }
         assertTrue(hub.contains("商品・部門・税・販売条件"))
         assertTrue(settings.contains("CatalogHeader(\"\", \"商品・部門・税・販売条件\""))
         assertTrue(settings.contains("RegisterTopBarV141(title = title, onBack = onBack)"))
@@ -42,6 +55,9 @@ class V136CatalogScreenIdContractTest {
         }
 
         // 旧270系は正式仕様への一対一対応が未確定のため、この変更では割り当て直さない。
-        assertTrue(hub.contains("SCR-270  任意税率・メニュー改定"))
+        assertTrue(hub.contains("Text(\"任意税率・メニュー改定\""))
+        assertTrue(hub.contains("onClick = onDynamic"))
+        assertTrue(hub.contains("Intent(context, DynamicCatalogHubActivityV030::class.java)"))
+        assertFalse(hub.contains("SCR-270  任意税率・メニュー改定"))
     }
 }

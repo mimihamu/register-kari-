@@ -120,6 +120,13 @@ private fun CatalogHubRouteV030(onClose: () -> Unit) {
     }
 }
 
+private data class CatalogHubEntryV199(
+    val screenId: String,
+    val title: String,
+    val background: Color,
+    val action: () -> Unit,
+)
+
 @Composable
 private fun CatalogHubScreenV030(
     productCount: Int,
@@ -145,12 +152,12 @@ private fun CatalogHubScreenV030(
                 else -> 3
             }
             val tiles = listOf(
-                Triple("商品マスター", CatalogHubPaleBlueV030, onProducts),
-                Triple("商品ボタン配置", Color(0xFFE8EAF6), onLayout),
-                Triple("部門マスター", CatalogHubPaleGreenV030, onDepartments),
-                Triple("グループマスター", CatalogHubPaleYellowV030, onGroups),
-                Triple("税区分マスター", Color(0xFFFFE8E8), onTaxes),
-                Triple("販売プロファイル", Color(0xFFEDE7F6), onProfiles),
+                CatalogHubEntryV199("SCR-600", "商品マスター", CatalogHubPaleBlueV030, onProducts),
+                CatalogHubEntryV199("SCR-620", "商品ボタン配置", Color(0xFFE8EAF6), onLayout),
+                CatalogHubEntryV199("SCR-610", "部門マスター", CatalogHubPaleGreenV030, onDepartments),
+                CatalogHubEntryV199("SCR-610", "グループマスター", CatalogHubPaleYellowV030, onGroups),
+                CatalogHubEntryV199("SCR-630A", "税区分マスター", Color(0xFFFFE8E8), onTaxes),
+                CatalogHubEntryV199("SCR-631", "販売プロファイル", Color(0xFFEDE7F6), onProfiles),
             )
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -159,8 +166,8 @@ private fun CatalogHubScreenV030(
             ) {
                 tiles.chunked(columns).forEach { entries ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.panelGapDp.dp)) {
-                        entries.forEach { (title, background, action) ->
-                            CatalogHubTileV030("", title, "", background, action, Modifier.weight(1f))
+                        entries.forEach { (screenId, title, background, action) ->
+                            CatalogHubTileV030(screenId, title, "", background, action, Modifier.weight(1f))
                         }
                         repeat(columns - entries.size) { Spacer(Modifier.weight(1f)) }
                     }

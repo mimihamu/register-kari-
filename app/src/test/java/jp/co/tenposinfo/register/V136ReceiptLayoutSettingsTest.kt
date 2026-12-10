@@ -129,10 +129,20 @@ class V136ReceiptLayoutSettingsTest {
             "担当者を印字",
             "商品コードを印字",
             "再印字権限",
-            "表示・再印字設定を保存",
         ).forEach { label ->
             assertTrue("missing SCR-640 label: $label", settingsUi.contains(label))
         }
+
+        // v1.99 consolidates the two basic save buttons; still require both persistence paths.
+        assertTrue(settingsUi.contains("Text(\"保存\", fontWeight = FontWeight.Bold)"))
+        assertTrue(settingsUi.contains("store.savePrinterConfiguration("))
+        assertTrue(settingsUi.contains("printer.copy(receiptAutoPrintEnabled = receiptAutoPrint)"))
+        assertTrue(settingsUi.contains("showLogo = showLogo, showAddress = showAddress, showPhone = showPhone"))
+        assertTrue(settingsUi.contains("showOperator = showOperator, showProductCode = showProductCode"))
+        assertTrue(settingsUi.contains("reprintAuth = reprintAuth"))
+        assertTrue(settingsUi.contains("if (updated != currentLayout) layoutStore.save(updated)"))
+        assertTrue(settingsUi.contains("自動発行は保存済み。残りの設定を保存できません"))
+        assertFalse(settingsUi.contains("表示・再印字設定を保存"))
 
         assertTrue(reprint.contains("reprintAuth == ReceiptReprintAuthV136.SELLER || current.isManager"))
         assertTrue(reprint.contains("再印字には責任者権限が必要です"))
