@@ -220,7 +220,7 @@ private fun PrinterToolsHubScreen(
                     Column(Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         PrinterHubAction("状態診断", "解釈済みのオンライン、カバー、用紙、エラー", PhGreen, onOpenDiagnostics, Modifier.heightIn(min = 56.dp))
                         PrinterHubAction("統合印刷キュー", "FAILEDを含む全帳票と紙確認後の再印刷", PhRed, onOpenQueue, Modifier.heightIn(min = 56.dp))
-                        PrinterHubAction("状態ラボ", "条件付き通信データ採取（RAW）、履歴、最大4件比較、CSV", PhTeal, onOpenProbe, Modifier.heightIn(min = 56.dp))
+                        PrinterHubAction("状態ラボ", "条件別通信データ採取（RAW）、履歴・比較・CSV", PhTeal, onOpenProbe, Modifier.heightIn(min = 56.dp))
                         PrinterHubAction("応答分析", "型番別の採取進捗と正常時との差分ビット候補", PhIndigo, onOpenAnalysis, Modifier.heightIn(min = 56.dp))
                         PrinterHubAction("最終検証・承認", "再現性、外れ値、信頼度、候補審査。runtime未適用", PhPurple, onOpenValidation, Modifier.heightIn(min = 56.dp))
                         PrinterHubAction("管理者通知", "Android通知の許可・端末通知設定", PhBlue, onOpenNotification, Modifier.heightIn(min = 56.dp))

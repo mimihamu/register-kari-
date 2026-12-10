@@ -1742,9 +1742,9 @@ internal fun SalesScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                lookupMessage ?: pendingQuantityHundredths?.let {
+                                pendingQuantityHundredths?.let {
                                     "次商品 ${QuantityCompatibilityV136.textOrZero(it)}点"
-                                } ?: "置数・機能",
+                                } ?: if (selectedIndex != null) "数量変更" else "数量入力",
                                 fontSize = if (responsive.isCompact) 16.sp else 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Navy,
@@ -1765,6 +1765,7 @@ internal fun SalesScreen(
                                 ) { Text("拡大", maxLines = 1) }
                             }
                         }
+                        lookupMessage?.let { Text(it, color = Danger, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth()) }
                         Spacer(Modifier.height(keypad.gapDp.dp))
                         val drawSalePad: @Composable (Int, Int) -> Unit = { padHeightDp, padGapDp ->
                         NumberPad(
@@ -2220,7 +2221,10 @@ private fun DiscountScreen(
     var type by remember { mutableStateOf(DiscountType.FIXED) }
     var value by remember { mutableStateOf("") }
     val numericValue = value.toLongOrNull()?.coerceAtLeast(0) ?: 0
-    val preview = runCatching {
+    val inputValidV205 = numericValue > 0 && (type != DiscountType.PERCENT || numericValue <= 100L) &&
+        (scope != DiscountScope.ITEM || (selectedIndex != null && selectedIndex in items.indices))
+    val previewResultV205 = runCatching {
+        require(inputValidV205)
         when (scope) {
             DiscountScope.ITEM -> {
                 val index = selectedIndex ?: 0
@@ -2236,7 +2240,8 @@ private fun DiscountScreen(
                 if (type == DiscountType.PERCENT) numericValue * 100 else numericValue,
             )
         }
-    }.getOrElse { items }
+    }
+    val preview = previewResultV205.getOrElse { items }
     val before = TaxEngine.calculate(items)
     val after = TaxEngine.calculate(preview)
     val responsive = rememberRegisterResponsiveMetrics()
@@ -2256,7 +2261,7 @@ private fun DiscountScreen(
             ) {
                 Column(Modifier.fillMaxSize().verticalScroll(discountEditScroll)) {
                     Text(
-                        "適用範囲",
+                        "どの商品を値引きしますか",
                         fontSize = if (responsive.isCompact) 17.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = Navy,
@@ -2270,7 +2275,7 @@ private fun DiscountScreen(
                     }
                     Spacer(Modifier.height(if (responsive.isCompact) 10.dp else 18.dp))
                     Text(
-                        "方式",
+                        "値引き方法",
                         fontSize = if (responsive.isCompact) 17.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = Navy,
@@ -2290,11 +2295,20 @@ private fun DiscountScreen(
                         Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(if (responsive.isCompact) 7.dp else 12.dp))
-                    Text(
-                        "伝票値引は各明細へ比例配賦し、端数を最終行へ配賦します",
-                        color = Color.Gray,
-                        fontSize = if (responsive.isCompact) 12.sp else 14.sp,
-                    )
+                    if (scope == DiscountScope.ITEM) {
+                        selectedIndex?.let { items.getOrNull(it) }?.let {
+                            Text("対象：${it.product.name}", fontWeight = FontWeight.Bold, color = Navy)
+                        }
+                    }
+                    val discountErrorV205 = when {
+                        value.isBlank() -> null
+                        numericValue <= 0 -> "0より大きい値を入力してください"
+                        type == DiscountType.PERCENT && numericValue > 100L -> "割引率は1～100%で入力してください"
+                        previewResultV205.isFailure -> "値引き内容を確認してください"
+                        preview == items -> "これ以上値引きできません"
+                        else -> null
+                    }
+                    discountErrorV205?.let { Text(it, color = Danger, fontWeight = FontWeight.Bold) }
                 }
             }
             val previewModifier = if (responsive.isCompact) {
@@ -2322,7 +2336,7 @@ private fun DiscountScreen(
                 }
             }
         }
-        BottomActions(onBack, "適用", { onApply(preview) }, items.isNotEmpty() && numericValue > 0)
+        BottomActions(onBack, "適用", { onApply(preview) }, items.isNotEmpty() && inputValidV205 && previewResultV205.isSuccess && preview != items)
     }
 }
 

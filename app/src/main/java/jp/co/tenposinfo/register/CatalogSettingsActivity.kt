@@ -29,6 +29,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -394,13 +396,19 @@ private fun ProductMasterScreen(
     var slot by remember { mutableStateOf("1") }
     var error by remember { mutableStateOf<String?>(null) }
     var showProductDetailsV199 by remember { mutableStateOf(false) }
+    var productQueryV205 by remember { mutableStateOf("") }
+    var productEditRevisionV205 by remember { mutableIntStateOf(0) }
+    var useInitialBarcodeV205 by remember(initialBarcode) { mutableStateOf(true) }
+    val visibleProductsV205 = products.filter { row ->
+        productQueryV205.isBlank() || listOf(row.name, row.productId, row.barcode.orEmpty(), row.kana.orEmpty()).any { it.contains(productQueryV205.trim(), ignoreCase = true) }
+    }
 
-    LaunchedEffect(selected?.productId) {
+    LaunchedEffect(selected?.productId, productEditRevisionV205) {
         productId = selected?.productId.orEmpty()
         name = selected?.name.orEmpty()
         kana = selected?.kana.orEmpty()
         receiptShortName = selected?.receiptShortName.orEmpty()
-        barcode = selected?.barcode ?: initialBarcode
+        barcode = selected?.barcode ?: initialBarcode.takeIf { useInitialBarcodeV205 }.orEmpty()
         price = selected?.basePrice?.toString() ?: "0"
         tax = selected?.baseTaxCategory ?: TaxCategory.INCLUDED_10
         quantityMode = selected?.quantityMode ?: QuantityMode.INTEGER
@@ -415,9 +423,15 @@ private fun ProductMasterScreen(
     }
 
     MasterSplitScreen("SCR-600", "商品マスター", onBack, leftWeight = 0.44f, left = {
-        MasterListHeader("商品一覧 ${products.size}件", onNew = { selected = null })
+        MasterListHeader("商品一覧 ${visibleProductsV205.size}件", onNew = {
+            useInitialBarcodeV205 = false
+            selected = null
+            productEditRevisionV205++
+        })
+        MasterField(productQueryV205, { productQueryV205 = it }, "商品名・コードで検索")
         LazyColumn(Modifier.fillMaxSize()) {
-            items(products, key = { it.productId }) { row ->
+            if (visibleProductsV205.isEmpty()) item { Text("該当する商品がありません", color = Color.DarkGray) }
+            items(visibleProductsV205, key = { it.productId }) { row ->
                 val dept = departments.firstOrNull { it.id == row.departmentId }?.name ?: "未分類"
                 MasterListRow(
                     title = "${row.productId}  ${row.name}",
@@ -436,24 +450,21 @@ private fun ProductMasterScreen(
             MasterField(name, { name = it }, "商品名")
             MasterField(barcode, { barcode = it.filterNot(Char::isWhitespace).take(64) }, "バーコード（任意・一意）")
             MasterField(price, { price = it.filter(Char::isDigit).take(8) }, "基準価格（円）", KeyboardType.Number)
-            CycleButton("税区分", tax.displayName) { tax = TaxCategory.entries[(tax.ordinal + 1) % TaxCategory.entries.size] }
-            CycleButton("部門", departments.firstOrNull { it.id == departmentId }?.name ?: "未設定") {
-                departmentId = nextId(departments.map { it.id }, departmentId)
+            CatalogChoiceV205("税区分", tax.displayName, TaxCategory.entries.map { it to it.displayName }) { tax = it }
+            CatalogChoiceV205("部門", departments.firstOrNull { it.id == departmentId }?.name ?: "未設定", departments.map { it.id to it.name }) {
+                departmentId = it
                 val validGroups = groups.filter { it.departmentId == departmentId }
                 if (groupId !in validGroups.map { it.id }) groupId = validGroups.firstOrNull()?.id
             }
             val availableGroups = groups.filter { departmentId == null || it.departmentId == departmentId }
-            CycleButton("グループ", availableGroups.firstOrNull { it.id == groupId }?.name ?: "未設定") {
-                groupId = nextNullableId(availableGroups.map { it.id }, groupId)
-            }
+            CatalogChoiceV205("グループ", availableGroups.firstOrNull { it.id == groupId }?.name ?: "未設定",
+                listOf<Pair<Long?, String>>(null to "未設定") + availableGroups.map { it.id to it.name }) { groupId = it }
             EnabledCheck(enabled, { enabled = it })
             SimpleSettingsDetailsV199(showProductDetailsV199) { showProductDetailsV199 = !showProductDetailsV199 }
             if (showProductDetailsV199) {
             MasterField(receiptShortName, { receiptShortName = it.take(60) }, "レシート用短縮名（任意）")
             MasterField(kana, { kana = it.take(60) }, "かな（検索用・任意）")
-            CycleButton("数量方式", quantityMode.displayName) {
-                quantityMode = if (quantityMode == QuantityMode.INTEGER) QuantityMode.DECIMAL else QuantityMode.INTEGER
-            }
+            CatalogChoiceV205("数量方式", quantityMode.displayName, QuantityMode.entries.map { it to it.displayName }) { quantityMode = it }
             Text("整数＝通常商品、量り売り＝0.01単位の小数数量を許可します。", color = Color.DarkGray, fontSize = 12.sp)
             CycleButton("ボタン色", color) {
                 val colors = CatalogMasterStore.BUTTON_COLORS.toList().sorted()
@@ -488,7 +499,9 @@ private fun ProductMasterScreen(
                         quantityMode = quantityMode,
                     )
                     onSaved()
+                    useInitialBarcodeV205 = false
                     selected = null
+                    productEditRevisionV205++
                 }.exceptionOrNull()?.message
             }
     })
@@ -886,6 +899,23 @@ private fun MasterField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
     )
+}
+
+@Composable
+private fun <T> CatalogChoiceV205(label: String, current: String, choices: List<Pair<T, String>>, onSelected: (T) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { expanded = true }, enabled = choices.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().height(54.dp)) {
+            Text("$label：$current", modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
+            Text("▼")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            choices.forEach { (option, title) ->
+                DropdownMenuItem(text = { Text(title) }, onClick = { expanded = false; onSelected(option) })
+            }
+        }
+    }
 }
 
 @Composable
