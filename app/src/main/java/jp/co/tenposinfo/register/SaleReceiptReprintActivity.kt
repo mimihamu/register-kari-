@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -281,11 +282,11 @@ private fun SaleReceiptReprintScreen(
             }
 
             Card(
-                modifier = Modifier.width(400.dp).fillMaxHeight(),
+                modifier = Modifier.weight(0.9f).fillMaxHeight(),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 border = BorderStroke(1.dp, SaleReceiptBorder),
             ) {
-                Column(Modifier.fillMaxSize().padding(16.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                     Text("再印字操作", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = SaleReceiptNavy)
                     Spacer(Modifier.height(8.dp))
                     Text("対象売上は売上No.${detail.summary.id}に固定されています。別売上へ自動切替しません。")
@@ -352,11 +353,11 @@ private fun SaleReceiptReprintScreen(
                     Spacer(Modifier.height(10.dp))
                     Text("再印字要求履歴（追記専用）", color = SaleReceiptNavy, fontWeight = FontWeight.Bold)
                     if (history.isEmpty()) {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
                             Text("再印字要求はありません", color = Color.Gray)
                         }
                     } else {
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
                             items(history, key = { it.id }) { record ->
                                 Column(
                                     Modifier

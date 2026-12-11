@@ -555,8 +555,9 @@ private fun OperatorMasterScreen(
     var permissions by remember { mutableStateOf(OperatorPermissionPolicy.defaults(OperatorRole.CASHIER)) }
     var message by remember { mutableStateOf<String?>(null) }
     var showPermissionsV150 by remember { mutableStateOf(false) }
+    var newOperatorRevisionV207 by remember { mutableStateOf(0) }
 
-    LaunchedEffect(selected?.id, selected?.updatedAt) {
+    LaunchedEffect(selected?.id, selected?.updatedAt, newOperatorRevisionV207) {
         if (selected == null) {
             code = ""
             name = ""
@@ -593,7 +594,7 @@ private fun OperatorMasterScreen(
                     Text("担当者一覧", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = AsNavy)
                     Spacer(Modifier.weight(1f))
                     Button(
-                        onClick = { selectedId = null; message = null },
+                        onClick = { selectedId = null; message = null; newOperatorRevisionV207++ },
                         colors = ButtonDefaults.buttonColors(containerColor = AsBlue),
                     ) { Text("新規") }
                 }
@@ -641,13 +642,17 @@ private fun OperatorMasterScreen(
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AsChoiceButton("担当者", role == OperatorRole.CASHIER, Modifier.weight(1f)) {
-                        role = OperatorRole.CASHIER
-                        permissions = OperatorPermissionPolicy.defaults(role)
+                        if (role != OperatorRole.CASHIER) {
+                            role = OperatorRole.CASHIER
+                            permissions = OperatorPermissionPolicy.defaults(role)
+                        }
                     }
                     AsChoiceButton("責任者", role == OperatorRole.MANAGER, Modifier.weight(1f)) {
-                        role = OperatorRole.MANAGER
-                        pinRequired = true
-                        permissions = OperatorPermissionPolicy.defaults(role)
+                        if (role != OperatorRole.MANAGER) {
+                            role = OperatorRole.MANAGER
+                            pinRequired = true
+                            permissions = OperatorPermissionPolicy.defaults(role)
+                        }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -707,9 +712,10 @@ private fun OperatorMasterScreen(
             if (showPermissionsV150) AsPanel(Modifier.fillMaxSize()) {
                 Text("権限", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = AsNavy)
                 Spacer(Modifier.height(6.dp))
+                Text(name.ifBlank { "新規担当者" }, fontWeight = FontWeight.Bold, color = AsNavy)
                 Text("変更後は「担当者の編集」で保存してください。", color = AsNavy)
                 Spacer(Modifier.height(8.dp))
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     RegisterPermissionCompatibilityV026.selectablePermissions.forEach { permission ->
                         Row(
                             Modifier.fillMaxWidth().clickable {
@@ -729,6 +735,10 @@ private fun OperatorMasterScreen(
                         }
                     }
                 }
+                Button(onClick = { showPermissionsV150 = false },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AsBlue),
+                ) { Text("担当者の編集へ戻る（未保存）", fontWeight = FontWeight.Bold) }
             }
         }
     }

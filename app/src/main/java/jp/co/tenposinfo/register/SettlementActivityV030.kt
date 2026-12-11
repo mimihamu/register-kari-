@@ -37,6 +37,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -380,6 +381,7 @@ private fun SettlementInputPanelV030(
 ) {
     val isZ = reportType == SettlementReportType.Z_SETTLEMENT
     val actualCashMaySubmit = SettlementActualCashSafetyV105.maySubmit(reportType, actualCash.toLongOrNull())
+    var showAllPreflightV207 by remember { mutableStateOf(false) }
     SettlementPanelV030(modifier, scrollable = scrollPanel) {
         Text(
             if (isZ) "Z精算・営業終了" else "X点検",
@@ -401,7 +403,7 @@ private fun SettlementInputPanelV030(
             supportingText = {
                 Text(
                     if (isZ) SettlementActualCashSafetyV105.Z_REQUIRED_MESSAGE
-                    else "X点検では未入力の場合、理論現金を実在高として使用します。",
+                    else "未入力ならレジの計算上の現金残高で点検します。",
                 )
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -433,7 +435,10 @@ private fun SettlementInputPanelV030(
             }
             Spacer(Modifier.height(8.dp))
             Text("精算前確認（REP-003）", fontWeight = FontWeight.Bold, color = SettlementNavyV030)
-            preflight.items.forEach { item ->
+            if (preflight.items.none { it.active }) {
+                Text("確認事項なし", color = SettlementGreenV030, fontWeight = FontWeight.Bold)
+            }
+            preflight.items.filter { it.active || showAllPreflightV207 }.forEach { item ->
                 Text(
                     "${item.category.displayName}: ${item.statusText}（${item.continuation.displayName}）",
                     color = if (item.active) SettlementDangerV030 else SettlementGreenV030,
@@ -457,6 +462,11 @@ private fun SettlementInputPanelV030(
                     }
                 }
             }
+            if (preflight.items.any { !it.active }) {
+                TextButton(onClick = { showAllPreflightV207 = !showAllPreflightV207 }) {
+                    Text(if (showAllPreflightV207) "詳細を閉じる" else "すべての確認項目")
+                }
+            }
             preflight.message?.let { Text(it, color = SettlementDangerV030, fontWeight = FontWeight.Bold) }
         }
         Spacer(Modifier.height(12.dp))
@@ -466,7 +476,14 @@ private fun SettlementInputPanelV030(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = if (isZ) SettlementDangerV030 else SettlementBlueV030),
         ) {
-            Text(if (isZ) "Z精算の確認へ" else "X点検を実行", fontWeight = FontWeight.Bold)
+            Text(when {
+                session == null -> "営業開始が必要です"
+                !actualCashMaySubmit -> "現金実査額を入力してください"
+                isZ && summary.settled -> "精算済み"
+                isZ && !preflight.mayProceed -> "精算前の確認が必要です"
+                isZ -> "Z精算の確認へ"
+                else -> "X点検を実行"
+            }, fontWeight = FontWeight.Bold, maxLines = 2)
         }
         if (message != null) {
             Spacer(Modifier.height(8.dp))

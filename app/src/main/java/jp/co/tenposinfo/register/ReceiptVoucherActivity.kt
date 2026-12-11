@@ -183,6 +183,14 @@ private fun ReceiptVoucherOperationsScreen(
     var issueConfirmation by remember { mutableStateOf(false) }
     var reprintConfirmationId by remember { mutableStateOf<Long?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var saleSearchV207 by remember { mutableStateOf("") }
+    val visibleSalesV207 = sales.filter { sale ->
+        lockedSaleId == sale.id || (lockedSaleId == null && (
+            saleSearchV207.isBlank() || sale.id.toString().contains(saleSearchV207.trim().removePrefix("#")) ||
+            sale.operatorName.contains(saleSearchV207.trim(), ignoreCase = true) ||
+            sale.paymentLabel.contains(saleSearchV207.trim(), ignoreCase = true)
+        ))
+    }
 
     val selectedSale = sales.firstOrNull { it.id == selectedSaleId }
     val availability = selectedSaleId?.let { id -> runCatching { voucherStore.availability(id) }.getOrNull() }
@@ -229,11 +237,17 @@ private fun ReceiptVoucherOperationsScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                     }
-                    if (sales.isEmpty()) {
-                        Text("領収書を発行できる売上がありません", color = Color.Gray)
+                    if (lockedSaleId == null) {
+                        OutlinedTextField(value = saleSearchV207, onValueChange = { saleSearchV207 = it.take(80) },
+                            label = { Text("売上No.・担当・支払で検索") },
+                            singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    if (visibleSalesV207.isEmpty()) {
+                        Text(if (sales.isEmpty()) "領収書を発行できる売上がありません" else "該当する売上がありません", color = Color.Gray)
                     } else {
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(sales, key = { it.id }) { sale ->
+                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(visibleSalesV207, key = { it.id }) { sale ->
                                 val selected = sale.id == selectedSaleId
                                 val saleSelectionEnabled = lockedSaleId == null || lockedSaleId == sale.id
                                 Card(
@@ -291,6 +305,7 @@ private fun ReceiptVoucherOperationsScreen(
                         VoucherAmountRow("売上合計", selectedSale?.let { voucherYen(it.totalAmount) } ?: "-")
                         VoucherAmountRow("発行済み", availability?.let { voucherYen(it.allocatedAmount) } ?: "-")
                         VoucherAmountRow("発行可能残額", availability?.let { voucherYen(it.remainingAmount) } ?: "-", emphasized = true)
+                        if (selectedSale == null) Text("左の一覧から対象の売上を選んでください", color = VoucherDanger, fontWeight = FontWeight.Bold)
                         Text("宛名は空欄可 / 一括上限 ${maxBatchCopies}枚", fontSize = 12.sp, color = Color.DarkGray)
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -345,6 +360,7 @@ private fun ReceiptVoucherOperationsScreen(
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                         )
+                        if (purpose.isBlank()) Text("但し書きを入力してください", color = VoucherDanger, fontWeight = FontWeight.Bold)
                         if (calculation != null && calculation.totalAmount > remaining) {
                             Text("発行合計が発行可能残額を超えています", color = VoucherDanger, fontWeight = FontWeight.Bold)
                         }
