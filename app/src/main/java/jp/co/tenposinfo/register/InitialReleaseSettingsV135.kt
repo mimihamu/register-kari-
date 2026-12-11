@@ -501,12 +501,13 @@ private fun InitialReleaseSettingsAppV135(actor: String, onClose: () -> Unit) {
 @Composable
 private fun StoreBasicScreenV135(store: InitialReleaseSettingsStoreV135, actor: String) {
     var value by remember { mutableStateOf(store.loadStore()) }
+    var lockedStoreCodeV208 by remember { mutableStateOf(value.storeCode.isNotBlank()) }
     var message by remember { mutableStateOf<String?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SettingTextFieldV135("店舗コード", value.storeCode, { value = value.copy(storeCode = it) }, "初回確定後は変更不可")
+        SettingTextFieldV135("店舗コード", value.storeCode, { value = value.copy(storeCode = it) }, "初回確定後は変更不可", readOnly = lockedStoreCodeV208)
         SettingTextFieldV135("店舗名", value.storeName, { value = value.copy(storeName = it) })
         SettingTextFieldV135("支店名", value.branchName, { value = value.copy(branchName = it) })
         SettingTextFieldV135("郵便番号", value.postalCode, { value = value.copy(postalCode = it) })
@@ -528,7 +529,7 @@ private fun StoreBasicScreenV135(store: InitialReleaseSettingsStoreV135, actor: 
         Spacer(Modifier.height(6.dp))
         SaveRowV135(message) {
             runCatching { store.saveStore(value, actor) }
-                .onSuccess { value = it; message = "保存しました" }
+                .onSuccess { value = it; lockedStoreCodeV208 = it.storeCode.isNotBlank(); message = "保存しました" }
                 .onFailure { message = it.message }
         }
     }
@@ -785,12 +786,13 @@ private fun NumericSettingV135(label: String, value: Int, onChange: (Int) -> Uni
 }
 
 @Composable
-private fun SettingTextFieldV135(label: String, value: String, onChange: (String) -> Unit, supporting: String? = null) {
+private fun SettingTextFieldV135(label: String, value: String, onChange: (String) -> Unit, supporting: String? = null, readOnly: Boolean = false) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         supportingText = supporting?.let { { Text(it) } },
+        readOnly = readOnly,
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )

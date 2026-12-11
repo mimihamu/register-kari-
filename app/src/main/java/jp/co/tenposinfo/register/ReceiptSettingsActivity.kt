@@ -94,6 +94,9 @@ private fun ReceiptSettingsApp(
     var reprintAuth by remember(revision) { mutableStateOf(layout.reprintAuth) }
     var message by remember { mutableStateOf<String?>(null) }
     var showDetails by remember { mutableStateOf(false) }
+    val basicDirtyV208 = receiptAutoPrint != printer.receiptAutoPrintEnabled ||
+        showLogo != layout.showLogo || showAddress != layout.showAddress || showPhone != layout.showPhone ||
+        showOperator != layout.showOperator || showProductCode != layout.showProductCode || reprintAuth != layout.reprintAuth
 
     DisposableEffect(Unit) {
         onDispose { store.close() }
@@ -112,7 +115,7 @@ private fun ReceiptSettingsApp(
                             containerColor = Color.Transparent,
                             contentColor = Color.White,
                         ),
-                    ) { Text(if (showDetails) "基本設定" else "詳細設定") }
+                    ) { Text(if (showDetails && basicDirtyV208) "基本設定（未保存）" else if (showDetails) "基本設定" else "詳細設定") }
                 },
             )
 
@@ -227,7 +230,7 @@ private fun ReceiptSettingsApp(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        message.orEmpty(), modifier = Modifier.weight(1f),
+                        if (basicDirtyV208 && message.isNullOrBlank()) "未保存の変更があります" else message.orEmpty(), modifier = Modifier.weight(1f),
                         color = if (message?.startsWith("保存しました") == true) RsGreen else RsDanger,
                     )
                     Button(

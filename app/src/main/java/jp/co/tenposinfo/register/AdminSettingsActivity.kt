@@ -47,6 +47,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -915,6 +917,58 @@ private fun PrinterSettingsScreen(
 
     var showRoutesV150 by remember { mutableStateOf(false) }
     var showPrinterDetailsV199 by remember { mutableStateOf(false) }
+    var usbChoicesV208 by remember { mutableStateOf<List<android.hardware.usb.UsbDevice>>(emptyList()) }
+    var deletePrinterV208 by remember { mutableStateOf<String?>(null) }
+    if (usbChoicesV208.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { usbChoicesV208 = emptyList() },
+            title = { Text("接続するUSB機器を選択") },
+            text = {
+                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    usbChoicesV208.forEach { device ->
+                        OutlinedButton(
+                            onClick = {
+                                usbDeviceName = device.deviceName
+                                usbChoicesV208 = emptyList()
+                                requestUsbPermission(device.deviceName)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("${device.productName ?: "USB機器"}\n${device.deviceName}")
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { usbChoicesV208 = emptyList() }) { Text("閉じる") } },
+        )
+    }
+    deletePrinterV208?.let { targetId ->
+        AlertDialog(
+            onDismissRequest = { deletePrinterV208 = null },
+            title = { Text("プリンターを削除しますか？") },
+            text = { Text("${profiles.firstOrNull { it.printerId == targetId }?.name ?: targetId}\n削除後は文書の出力先が変更される場合があります。") },
+            confirmButton = {
+                Button(onClick = {
+                    deletePrinterV208 = null
+                    val result = runCatching {
+                        require(profiles.any { it.printerId == targetId }) { "未保存のプリンターです" }
+                        profileStore.delete(targetId, actorName)
+                        refreshProfiles()
+                        val next = profileStore.resolve(DocumentPrintKindV136.SALE_RECEIPT)
+                            ?: profiles.firstOrNull()
+                            ?: error("プリンターがありません")
+                        loadProfile(next)
+                        PrinterConfigurationRegistry.reload(context.applicationContext)
+                    }
+                    message = result.fold(
+                        onSuccess = { "プリンターを削除し、既定出力先を再割当しました" },
+                        onFailure = { it.message ?: "削除できませんでした" },
+                    )
+                }, colors = ButtonDefaults.buttonColors(containerColor = AsDanger)) { Text("削除する") }
+            },
+            dismissButton = { TextButton(onClick = { deletePrinterV208 = null }) { Text("やめる") } },
+        )
+    }
     Column(Modifier.fillMaxSize()) {
         AsHeader("SCR-660", "プリンター・ドロア設定", profile.displayName, onBack = onBack)
         Row(Modifier.weight(1f).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -945,23 +999,7 @@ private fun PrinterSettingsScreen(
                             modifier = Modifier.weight(1f),
                         ) { Text("プリンター追加") }
                         OutlinedButton(
-                            onClick = {
-                                val target = profiles.firstOrNull { it.printerId == selectedPrinterId }
-                                val result = runCatching {
-                                    require(target != null) { "未保存のプリンターです" }
-                                    profileStore.delete(selectedPrinterId, actorName)
-                                    refreshProfiles()
-                                    val next = profileStore.resolve(DocumentPrintKindV136.SALE_RECEIPT)
-                                        ?: profiles.firstOrNull()
-                                        ?: error("プリンターがありません")
-                                    loadProfile(next)
-                                    PrinterConfigurationRegistry.reload(context.applicationContext)
-                                }
-                                message = result.fold(
-                                    onSuccess = { "プリンターを削除し、既定出力先を再割当しました" },
-                                    onFailure = { it.message ?: "削除できませんでした" },
-                                )
-                            },
+                            onClick = { deletePrinterV208 = selectedPrinterId },
                             enabled = profiles.size > 1 && profiles.any { it.printerId == selectedPrinterId },
                             modifier = Modifier.weight(1f),
                         ) { Text("選択プリンター削除") }
@@ -1019,12 +1057,11 @@ private fun PrinterSettingsScreen(
                             Spacer(Modifier.height(4.dp))
                             OutlinedButton(
                                 onClick = {
-                                    val device = usbManager.deviceList.values.sortedBy { it.deviceName }.firstOrNull()
-                                    if (device == null) {
-                                        message = "接続中のUSB機器が見つかりません"
+                                    val devices = usbManager.deviceList.values.sortedBy { it.deviceName }
+                                    if (devices.isEmpty()) {
+                                        message = "USBケーブルを確認し、もう一度選択してください"
                                     } else {
-                                        usbDeviceName = device.deviceName
-                                        requestUsbPermission(device.deviceName)
+                                        usbChoicesV208 = devices
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -1060,7 +1097,7 @@ private fun PrinterSettingsScreen(
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("プリンタープロファイル", fontWeight = FontWeight.Bold, color = AsNavy)
+                    Text("プリンターの機種・メーカー", fontWeight = FontWeight.Bold, color = AsNavy)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         PrinterProfile.entries.forEach { candidate ->
                             AsChoiceButton(
@@ -1272,7 +1309,7 @@ private fun PrinterSettingsScreen(
                         modifier = Modifier.weight(1f).height(54.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AsGreen),
                     ) { Text("4文書テスト", fontWeight = FontWeight.Bold) }
-                    if (showPrinterDetailsV199) Button(
+                    if (drawerEnabled) Button(
                         onClick = { executeTest("ドロアテスト") { store.testDrawer(it, actorName) } },
                         enabled = !testing && drawerEnabled,
                         modifier = Modifier.weight(1f).height(54.dp),

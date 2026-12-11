@@ -117,7 +117,7 @@ private fun PaymentSettingsScreen(
                     shape = RoundedCornerShape(10.dp),
                 ) {
                     Column(Modifier.fillMaxSize().padding(16.dp)) {
-                        Text("使う支払方法を選択", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PsNavy)
+                        Text("使う支払方法を選択（${rows.count { it.enabled }}種類）", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PsNavy)
                         Text("現金は常時有効です。", color = PsNavy, fontSize = 12.sp)
                         Spacer(Modifier.height(10.dp))
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
