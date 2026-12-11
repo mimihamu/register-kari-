@@ -106,7 +106,7 @@ private fun ReceiptSettingsApp(
         Column(Modifier.fillMaxSize()) {
             RegisterTopBarV141(
                 title = "レシート設定",
-                onBack = onClose,
+                onBack = { if (showDetails) showDetails = false else onClose() },
                 action = {
                     OutlinedButton(
                         onClick = { showDetails = !showDetails },

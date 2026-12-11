@@ -1,5 +1,6 @@
 package jp.co.tenposinfo.register
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -68,6 +69,8 @@ internal fun RegisterTopBarV141(
     onBack: (() -> Unit)? = null,
     backgroundColor: Color = RegisterTopBarColorV141,
 ) {
+    // The visible Back action is authoritative for this screen, including busy guards.
+    BackHandler(enabled = onBack != null) { onBack?.invoke() }
     val metrics = rememberRegisterResponsiveMetrics()
     val fontScale = androidx.compose.ui.platform.LocalConfiguration.current.fontScale
     Row(

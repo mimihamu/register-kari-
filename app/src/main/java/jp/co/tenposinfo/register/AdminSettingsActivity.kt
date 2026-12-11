@@ -17,6 +17,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -125,6 +126,7 @@ private fun AdminSettingsApp(onClose: () -> Unit) {
     var unlocked by remember { mutableStateOf(false) }
     var actorName by remember { mutableStateOf("責任者") }
     var screen by remember { mutableStateOf(AdminScreen.MENU) }
+    val menuStateV209 = rememberSaveableStateHolder()
 
     DisposableEffect(Unit) {
         onDispose { store.close() }
@@ -147,7 +149,8 @@ private fun AdminSettingsApp(onClose: () -> Unit) {
             )
         } else {
             when (screen) {
-                AdminScreen.MENU -> AdminMenuScreen(
+                AdminScreen.MENU -> menuStateV209.SaveableStateProvider("settings-home") {
+                    AdminMenuScreen(
                     operatorCount = store.listOperators().count { it.enabled },
                     printer = store.loadPrinterConfiguration(),
                     backupHasError = AutoBackupStatusStore(context.applicationContext).load().lastError != null,
@@ -189,9 +192,10 @@ private fun AdminSettingsApp(onClose: () -> Unit) {
                     onSync = { context.startActivity(Intent(context, SyncSettingsActivity::class.java)) },
                     onSecurity = { screen = AdminScreen.SECURITY },
                     onAudit = { screen = AdminScreen.AUDIT },
-                    onLock = { unlocked = false },
+                    onLock = { unlocked = false; menuStateV209.removeState("settings-home") },
                     onClose = onClose,
-                )
+                    )
+                }
 
                 AdminScreen.OPERATORS -> OperatorMasterScreen(
                     store = store,
@@ -580,7 +584,9 @@ private fun OperatorMasterScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        AsHeader("SCR-650", "担当者・権限マスター", "有効 ${operators.count { it.enabled }}名", onBack = onBack, action = {
+        AsHeader("SCR-650", "担当者・権限マスター", "有効 ${operators.count { it.enabled }}名", onBack = {
+            if (showPermissionsV150) showPermissionsV150 = false else onBack()
+        }, action = {
             OutlinedButton(
                 onClick = { showPermissionsV150 = !showPermissionsV150 },
                 colors = ButtonDefaults.outlinedButtonColors(

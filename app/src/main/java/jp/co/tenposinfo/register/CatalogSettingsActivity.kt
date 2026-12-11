@@ -114,6 +114,10 @@ private fun CatalogSettingsApp(onClose: () -> Unit) {
     }
 }
 var screen by remember { mutableStateOf(initialScreen) }
+    fun returnToCatalogOriginV209() {
+        if (initialScreen != CatalogScreen.MENU || screen == CatalogScreen.MENU) onClose()
+        else screen = CatalogScreen.MENU
+    }
     var refresh by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -148,7 +152,7 @@ var screen by remember { mutableStateOf(initialScreen) }
                 actor = actor,
                 initialBarcode = initialBarcode,
                 onSaved = { saved("商品マスターを保存しました") },
-                onBack = { screen = CatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
 
             CatalogScreen.DEPARTMENTS -> DepartmentMasterScreen(
@@ -156,7 +160,7 @@ var screen by remember { mutableStateOf(initialScreen) }
                 refresh = refresh,
                 actor = actor,
                 onSaved = { saved("部門を保存しました") },
-                onBack = { screen = CatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
 
             CatalogScreen.GROUPS -> GroupMasterScreen(
@@ -164,7 +168,7 @@ var screen by remember { mutableStateOf(initialScreen) }
                 refresh = refresh,
                 actor = actor,
                 onSaved = { saved("グループを保存しました") },
-                onBack = { screen = CatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
 
             CatalogScreen.LAYOUT -> ButtonLayoutScreen(
@@ -172,7 +176,7 @@ var screen by remember { mutableStateOf(initialScreen) }
                 refresh = refresh,
                 actor = actor,
                 onSaved = { saved("商品ボタン配置を保存しました") },
-                onBack = { screen = CatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
 
             CatalogScreen.TAXES -> TaxMasterScreen(
@@ -180,7 +184,7 @@ var screen by remember { mutableStateOf(initialScreen) }
                 refresh = refresh,
                 actor = actor,
                 onSaved = { saved("税区分マスターを保存しました") },
-                onBack = { screen = CatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
 
             CatalogScreen.PROFILES -> SalesProfileScreen(
@@ -188,7 +192,7 @@ var screen by remember { mutableStateOf(initialScreen) }
                 refresh = refresh,
                 actor = actor,
                 onSaved = { saved(it) },
-                onBack = { screen = CatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
         }
     }

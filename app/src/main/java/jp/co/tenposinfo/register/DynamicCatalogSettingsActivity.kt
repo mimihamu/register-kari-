@@ -99,6 +99,10 @@ private fun DynamicCatalogSettingsApp(onClose: () -> Unit) {
     }
 }
 var screen by remember { mutableStateOf(initialScreen) }
+    fun returnToCatalogOriginV209() {
+        if (initialScreen != DynamicCatalogScreen.MENU || screen == DynamicCatalogScreen.MENU) onClose()
+        else screen = DynamicCatalogScreen.MENU
+    }
     var refresh by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -123,21 +127,21 @@ var screen by remember { mutableStateOf(initialScreen) }
                 refresh = refresh,
                 actor = actor,
                 onChanged = { refresh++; message = it },
-                onBack = { screen = DynamicCatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
             DynamicCatalogScreen.ASSIGNMENTS -> ProductTaxAssignmentScreen(
                 store = store,
                 refresh = refresh,
                 actor = actor,
                 onChanged = { refresh++; message = it },
-                onBack = { screen = DynamicCatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
             DynamicCatalogScreen.REVISIONS -> MenuRevisionScreen(
                 store = store,
                 refresh = refresh,
                 actor = actor,
                 onChanged = { refresh++; message = it },
-                onBack = { screen = DynamicCatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
         }
     }

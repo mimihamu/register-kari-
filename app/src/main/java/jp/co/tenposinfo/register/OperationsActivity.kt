@@ -1738,6 +1738,7 @@ private fun ReversalScreen(
                 }
             }
         }
+        // The footer remains an explicit exit to the actual calling screen.
         OpBottomBar(if (initialSaleId != null) "売上詳細へ戻る" else "レジ管理へ戻る", onBack)
     }
     if (showReversalConfirm) {
