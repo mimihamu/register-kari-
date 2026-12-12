@@ -98,6 +98,7 @@ private fun ReceiptSettingsApp(
         showLogo != layout.showLogo || showAddress != layout.showAddress || showPhone != layout.showPhone ||
         showOperator != layout.showOperator || showProductCode != layout.showProductCode || reprintAuth != layout.reprintAuth
 
+    val closeBasicV211 = rememberUnsavedSettingsExitV211(basicDirtyV208, onClose)
     DisposableEffect(Unit) {
         onDispose { store.close() }
     }
@@ -106,7 +107,7 @@ private fun ReceiptSettingsApp(
         Column(Modifier.fillMaxSize()) {
             RegisterTopBarV141(
                 title = "レシート設定",
-                onBack = { if (showDetails) showDetails = false else onClose() },
+                onBack = { if (showDetails) showDetails = false else closeBasicV211() },
                 action = {
                     OutlinedButton(
                         onClick = { showDetails = !showDetails },

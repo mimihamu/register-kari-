@@ -82,7 +82,7 @@ class V093MainFlowResponsiveTest {
         val complete = functionSource("CompleteScreen", "SalesHistoryScreen")
         val register = mainSource.substring(
             mainSource.indexOf("AppScreen.COMPLETE -> CompleteScreen("),
-            mainSource.indexOf("AppScreen.SALES_HISTORY -> SalesHistoryScreen("),
+            mainSource.indexOf("AppScreen.SALES_HISTORY -> historyStateV210.SaveableStateProvider("),
         )
 
         assertTrue(complete.contains("Text(\"レシート確認\")"))

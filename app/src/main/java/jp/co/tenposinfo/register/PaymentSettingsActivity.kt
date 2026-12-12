@@ -80,6 +80,8 @@ private fun PaymentSettingsScreen(
     val store = remember { PaymentSettingsStoreV136(context.applicationContext) }
     val initial = remember { store.load() }
     var rows by remember { mutableStateOf(initial.methods) }
+    var savedRowsV211 by remember { mutableStateOf(initial.methods) }
+    val closePaymentV211 = rememberUnsavedSettingsExitV211(rows != savedRowsV211, onClose)
     var message by remember { mutableStateOf<String?>(null) }
     var expandedMethod by remember { mutableStateOf<PaymentMethod?>(null) }
 
@@ -105,7 +107,7 @@ private fun PaymentSettingsScreen(
 
     Surface(Modifier.fillMaxSize(), color = PsBackground) {
         Column(Modifier.fillMaxSize()) {
-            RegisterTopBarV141(title = "支払設定", onBack = onClose)
+            RegisterTopBarV141(title = "支払設定", onBack = closePaymentV211)
 
             Column(
                 Modifier.weight(1f).fillMaxWidth().padding(16.dp),
@@ -305,6 +307,7 @@ private fun PaymentSettingsScreen(
                                 )
                             }.onSuccess {
                                 rows = it.methods
+                                savedRowsV211 = it.methods
                                 message = "保存しました。次に開く会計画面から反映します"
                             }.onFailure {
                                 message = it.message ?: "保存できませんでした"

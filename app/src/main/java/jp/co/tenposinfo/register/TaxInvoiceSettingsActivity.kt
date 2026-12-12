@@ -64,6 +64,7 @@ private fun TaxInvoiceSettingsScreen(onClose: () -> Unit) {
     val context = LocalContext.current
     val store = remember { TaxInvoiceSettingsStore(context.applicationContext) }
     val initial = remember { store.load() }
+    var savedTaxV211 by remember { mutableStateOf(initial) }
     var policy by remember { mutableStateOf(initial.mixedTaxPolicy) }
     var aggregationBasis by remember { mutableStateOf(initial.invoiceAggregationBasis) }
     var storeName by remember { mutableStateOf(initial.issuer.storeName) }
@@ -73,10 +74,16 @@ private fun TaxInvoiceSettingsScreen(onClose: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var showTaxDetailsV199 by remember { mutableStateOf(false) }
+    val draftTaxV211 = TaxInvoiceSettings(
+        mixedTaxPolicy = policy,
+        invoiceAggregationBasis = aggregationBasis,
+        issuer = InvoiceIssuerProfile(storeName, address, phone, registration),
+    )
+    val closeTaxV211 = rememberUnsavedSettingsExitV211(draftTaxV211 != savedTaxV211, onClose)
 
     Surface(Modifier.fillMaxSize(), color = TiBackground) {
         Column(Modifier.fillMaxSize()) {
-            RegisterTopBarV141(title = "税計算・インボイス設定", onBack = onClose)
+            RegisterTopBarV141(title = "税計算・インボイス設定", onBack = closeTaxV211)
 
             Row(
                 Modifier.weight(1f).fillMaxWidth().padding(12.dp),
@@ -183,6 +190,13 @@ private fun TaxInvoiceSettingsScreen(onClose: () -> Unit) {
                                         ),
                                     )
                                 }.onSuccess {
+                                    savedTaxV211 = it
+                                    policy = it.mixedTaxPolicy
+                                    aggregationBasis = it.invoiceAggregationBasis
+                                    storeName = it.issuer.storeName
+                                    address = it.issuer.address
+                                    phone = it.issuer.phone
+                                    registration = it.issuer.registrationNumber
                                     error = null
                                     message = "税計算・インボイス設定を保存しました"
                                 }.onFailure {

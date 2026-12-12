@@ -305,6 +305,7 @@ private fun AdminMenuScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var showOther by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
+    val menuLaunchGateV211 = remember { SettingsLaunchGateV211() }
     fun backToSettingsHome() {
         if (showSearch) {
             query = ""
@@ -502,7 +503,7 @@ private fun AdminMenuScreen(
                                     entry.description,
                                     entry.background,
                                     Modifier.weight(1f),
-                                    entry.onClick,
+                                    { if (menuLaunchGateV211.tryEnter(android.os.SystemClock.elapsedRealtime())) entry.onClick() },
                                 )
                             }
                             repeat(columns - rowEntries.size) {

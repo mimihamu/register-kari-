@@ -25,10 +25,10 @@ class V136SettingsScreenContractTest {
         assertTrue(admin.contains("AsHeader(\"SCR-680\", \"監査ログ\""))
         assertTrue(backup.contains("RegisterTopBarV141(title = \"データ保全・バックアップ・復元\""))
         assertTrue(sync.contains("RegisterTopBarV141(title = \"同期キュー・Google Drive\", onBack = onClose)"))
-        assertTrue(tax.contains("RegisterTopBarV141(title = \"税計算・インボイス設定\", onBack = onClose)"))
+        assertTrue(tax.contains("RegisterTopBarV141(title = \"税計算・インボイス設定\", onBack = closeTaxV211)"))
         assertTrue(maintenance.contains("PrinterHubHeader(\"SCR-680  保守・診断\""))
         assertTrue(receipt.contains("title = \"レシート設定\""))
-        assertTrue(receipt.contains("onBack = { if (showDetails) showDetails = false else onClose() }"))
+        assertTrue(receipt.contains("onBack = { if (showDetails) showDetails = false else closeBasicV211() }"))
 
         listOf("SCR-760", "SCR-761", "SCR-762", "SCR-763", "SCR-764", "SCR-767", "SCR-275").forEach {
             assertFalse("legacy screen id leaked: $it", admin.contains(it) || backup.contains(it) || sync.contains(it) || tax.contains(it) || receipt.contains(it))

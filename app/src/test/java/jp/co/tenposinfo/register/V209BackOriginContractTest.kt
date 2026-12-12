@@ -25,6 +25,6 @@ class V209BackOriginContractTest {
         assertTrue(s.contains("rememberSaveableStateHolder()"))
         assertTrue(s.contains("menuStateV209.SaveableStateProvider(\"settings-home\")"))
         assertTrue(s.contains("if (showPermissionsV150) showPermissionsV150 = false else onBack()"))
-        assertTrue(src("ReceiptSettingsActivity.kt").contains("onBack = { if (showDetails) showDetails = false else onClose() }"))
+        assertTrue(src("ReceiptSettingsActivity.kt").contains("onBack = { if (showDetails) showDetails = false else closeBasicV211() }"))
     }
 }
