@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -721,6 +722,16 @@ private fun CustomerDisplayConnectionSettingsScreen(
     LaunchedEffect(discovery) {
         if (!initial.isConfigured) discovery.start()
     }
+    fun returnFromSettingsV210() {
+        if (manualExpanded) {
+            manualExpanded = false
+            message = null
+        } else if (initial.isConfigured) {
+            onCancel()
+        }
+    }
+    // During first setup there is no usable display to return to.
+    BackHandler { returnFromSettingsV210() }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val compact = CustomerDisplayLayoutPolicy.select(maxWidth.value, maxHeight.value).compact
@@ -748,8 +759,8 @@ private fun CustomerDisplayConnectionSettingsScreen(
                     OutlinedButton(
                         onClick = { context.startActivity(android.content.Intent(context, AppDistributionUpdateActivityV146::class.java)) },
                     ) { Text("アプリ更新") }
-                    if (initial.isConfigured) {
-                        OutlinedButton(onClick = onCancel) { Text("戻る") }
+                    if (initial.isConfigured || manualExpanded) {
+                        OutlinedButton(onClick = ::returnFromSettingsV210) { Text("戻る") }
                     }
                 }
             }

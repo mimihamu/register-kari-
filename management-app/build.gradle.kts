@@ -151,8 +151,8 @@ android {
         // versionCode = 62
         // versionName = "0.33.29-dev.1"
         // v2.02 previous: versionCode 73 / versionName 0.33.40-dev.1
-        versionCode = 75
-        versionName = "0.33.42-dev.1"
+        versionCode = 76
+        versionName = "0.33.43-dev.1"
         manifestPlaceholders["appLabel"] = "つぐレジ＋"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

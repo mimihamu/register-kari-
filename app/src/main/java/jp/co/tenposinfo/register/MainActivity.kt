@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -241,6 +244,7 @@ private fun RegisterApp() {
     var lastSaleId by remember { mutableStateOf<Long?>(null) }
     var selectedSaleId by remember { mutableStateOf<Long?>(null) }
     var historyBackDestination by remember { mutableStateOf(AppScreen.SALES) }
+    val historyStateV210 = rememberSaveableStateHolder()
     var discountBackDestination by remember { mutableStateOf(AppScreen.SALES) }
     var queueMessage by remember { mutableStateOf<String?>(null) }
     var ticketMessage by remember { mutableStateOf<String?>(null) }
@@ -604,6 +608,7 @@ private fun RegisterApp() {
                 onSalesHistory = {
                     if (currentOperator?.allows(RegisterPermission.VIEW_SALES) == true) {
                         accessMessage = null
+                        historyStateV210.removeState("sales-history")
                         historyBackDestination = AppScreen.SALES
                         screen = AppScreen.SALES_HISTORY
                     } else {
@@ -1065,6 +1070,7 @@ private fun RegisterApp() {
                 // onHistory = { screen = AppScreen.SALES_HISTORY }
                 // Actual navigation remembers the screen that opened the history.
                 onHistory = {
+                    historyStateV210.removeState("sales-history")
                     historyBackDestination = AppScreen.COMPLETE
                     screen = AppScreen.SALES_HISTORY
                 },
@@ -1075,7 +1081,8 @@ private fun RegisterApp() {
                 onNext = ::moveToNextSaleV184,
             )
 
-            AppScreen.SALES_HISTORY -> SalesHistoryScreen(
+            AppScreen.SALES_HISTORY -> historyStateV210.SaveableStateProvider("sales-history") {
+                SalesHistoryScreen(
                 sales = database.listSales(SalesHistoryLookupPolicy.RECENT_LOAD_LIMIT),
                 onOpen = {
                     selectedSaleId = it.id
@@ -1093,7 +1100,8 @@ private fun RegisterApp() {
                 },
                 onQueue = { openUnifiedPrintQueue() },
                 onBack = { screen = historyBackDestination },
-            )
+                )
+            }
 
             AppScreen.SALE_DETAIL -> {
                 val detail = selectedSaleId?.let { database.loadSaleDetail(it) }
@@ -3351,11 +3359,11 @@ private fun SalesHistoryScreen(
     onQueue: () -> Unit,
     onBack: () -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
-    var minAmountText by remember { mutableStateOf("") }
-    var maxAmountText by remember { mutableStateOf("") }
-    var directSaleIdText by remember { mutableStateOf("") }
-    var lookupMessage by remember { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var minAmountText by rememberSaveable { mutableStateOf("") }
+    var maxAmountText by rememberSaveable { mutableStateOf("") }
+    var directSaleIdText by rememberSaveable { mutableStateOf("") }
+    var lookupMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
     val criteria = SalesHistoryCriteria(
         query = query,
@@ -3367,6 +3375,7 @@ private fun SalesHistoryScreen(
     val amountRangeInvalid = criteria.minAmount != null && criteria.maxAmount != null && criteria.minAmount > criteria.maxAmount
     val historyResponsive = rememberRegisterResponsiveMetrics()
     val historyFilterScroll = rememberScrollState()
+    val historyListStateV210 = rememberLazyListState()
     val filterModifier = Modifier
         .fillMaxWidth()
         .then(
@@ -3540,8 +3549,8 @@ private fun SalesHistoryScreen(
           }
       }
       else -> {
-          LazyColumn {
-              itemsIndexed(visibleSales) { _, sale ->
+          LazyColumn(state = historyListStateV210) {
+              itemsIndexed(visibleSales, key = { _, sale -> sale.id }) { _, sale ->
                   if (historyResponsive.isCompact) {
                       Column(
                           Modifier

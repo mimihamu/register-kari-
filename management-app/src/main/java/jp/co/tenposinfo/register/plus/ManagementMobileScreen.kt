@@ -2,6 +2,7 @@ package jp.co.tenposinfo.register.plus
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +86,10 @@ fun TsuguRegiPlusMobileScreen(
     val selectedSection = ManagementSection.entries
         .firstOrNull { it.name == sectionName }
         ?: ManagementMobileUiPolicy.defaultSection
+    val sectionStateV210 = rememberSaveableStateHolder()
+    BackHandler(enabled = selectedSection != ManagementMobileUiPolicy.defaultSection) {
+        sectionName = ManagementMobileUiPolicy.defaultSection.name
+    }
 
     Scaffold(
         topBar = {
@@ -130,6 +136,7 @@ fun TsuguRegiPlusMobileScreen(
             if (current.loading) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             } else {
+                sectionStateV210.SaveableStateProvider(selectedSection.name) {
                 when (selectedSection) {
                     ManagementSection.SALES -> SalesOverviewScreen(
                         options = current.reportFilterOptions,
@@ -149,6 +156,7 @@ fun TsuguRegiPlusMobileScreen(
                         recentRejections = current.recentRejections,
                         recentRuns = current.recentRuns,
                     )
+                }
                 }
             }
         }
