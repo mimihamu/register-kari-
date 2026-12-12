@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,11 +25,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -66,8 +71,11 @@ class CatalogSettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         configureRegisterSystemBars(window)
         setContent {
+            RegisterSafeAreaV141 {
             MaterialTheme {
                 CatalogSettingsApp(onClose = { finish() })
+            }
+        
             }
         }
     }
@@ -88,6 +96,12 @@ private fun CatalogSettingsApp(onClose: () -> Unit) {
     val context = LocalContext.current
     val store = remember { CatalogMasterStore(context.applicationContext) }
     val actor = remember { OperatorSessionRegistry.current(context.applicationContext)?.name ?: "責任者" }
+    val initialBarcode = remember {
+        (context as? ComponentActivity)?.intent
+            ?.getStringExtra(CatalogNavigationContractV030.EXTRA_PREFILL_BARCODE)
+            ?.let { runCatching { CatalogValidation.normalizeBarcode(it) }.getOrNull() }
+            .orEmpty()
+    }
     val initialScreen = remember {
     when ((context as? ComponentActivity)?.intent?.getStringExtra(CatalogNavigationContractV030.EXTRA_INITIAL_SCREEN)) {
         CatalogNavigationContractV030.PRODUCTS -> CatalogScreen.PRODUCTS
@@ -100,6 +114,10 @@ private fun CatalogSettingsApp(onClose: () -> Unit) {
     }
 }
 var screen by remember { mutableStateOf(initialScreen) }
+    fun returnToCatalogOriginV209() {
+        if (initialScreen != CatalogScreen.MENU || screen == CatalogScreen.MENU) onClose()
+        else screen = CatalogScreen.MENU
+    }
     var refresh by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -132,8 +150,9 @@ var screen by remember { mutableStateOf(initialScreen) }
                 store = store,
                 refresh = refresh,
                 actor = actor,
+                initialBarcode = initialBarcode,
                 onSaved = { saved("商品マスターを保存しました") },
-                onBack = { screen = CatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
 
             CatalogScreen.DEPARTMENTS -> DepartmentMasterScreen(
@@ -141,7 +160,7 @@ var screen by remember { mutableStateOf(initialScreen) }
                 refresh = refresh,
                 actor = actor,
                 onSaved = { saved("部門を保存しました") },
-                onBack = { screen = CatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
 
             CatalogScreen.GROUPS -> GroupMasterScreen(
@@ -149,7 +168,7 @@ var screen by remember { mutableStateOf(initialScreen) }
                 refresh = refresh,
                 actor = actor,
                 onSaved = { saved("グループを保存しました") },
-                onBack = { screen = CatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
 
             CatalogScreen.LAYOUT -> ButtonLayoutScreen(
@@ -157,7 +176,7 @@ var screen by remember { mutableStateOf(initialScreen) }
                 refresh = refresh,
                 actor = actor,
                 onSaved = { saved("商品ボタン配置を保存しました") },
-                onBack = { screen = CatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
 
             CatalogScreen.TAXES -> TaxMasterScreen(
@@ -165,7 +184,7 @@ var screen by remember { mutableStateOf(initialScreen) }
                 refresh = refresh,
                 actor = actor,
                 onSaved = { saved("税区分マスターを保存しました") },
-                onBack = { screen = CatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
 
             CatalogScreen.PROFILES -> SalesProfileScreen(
@@ -173,7 +192,7 @@ var screen by remember { mutableStateOf(initialScreen) }
                 refresh = refresh,
                 actor = actor,
                 onSaved = { saved(it) },
-                onBack = { screen = CatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
         }
     }
@@ -198,7 +217,7 @@ private fun CatalogMenuScreen(
     val groups = remember(refresh) { store.listGroups() }
     val activeProfile = remember(refresh) { store.activeProfile() }
     Column(Modifier.fillMaxSize()) {
-        CatalogHeader("SCR-200", "商品・分類・税・販売プロファイル", onClose)
+        CatalogHeader("", "商品・部門・税・販売条件", onClose)
         Column(Modifier.fillMaxSize().padding(24.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 SummaryCard("商品", "${products.count { it.enabled }}件", Modifier.weight(1f))
@@ -219,15 +238,15 @@ private fun CatalogMenuScreen(
             }
             Spacer(Modifier.height(18.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                MenuTile("SCR-210", "商品マスター", "商品コード・名称・価格・税区分・所属", onProducts, Modifier.weight(1f))
-                MenuTile("SCR-220", "部門マスター", "商品が所属する部門", onDepartments, Modifier.weight(1f))
-                MenuTile("SCR-230", "グループマスター", "部門配下の分析・表示グループ", onGroups, Modifier.weight(1f))
+                MenuTile("SCR-600", "商品マスター", "商品コード・名称・価格・税区分・所属", onProducts, Modifier.weight(1f))
+                MenuTile("SCR-610", "部門マスター", "商品が所属する部門", onDepartments, Modifier.weight(1f))
+                MenuTile("SCR-610", "グループマスター", "部門配下の分析・表示グループ", onGroups, Modifier.weight(1f))
             }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                MenuTile("SCR-240", "商品ボタン配置", "最大9ページ・各24ボタン", onLayout, Modifier.weight(1f))
-                MenuTile("SCR-250", "税区分マスター", "非課税・10%内外税・8%内外税", onTaxes, Modifier.weight(1f))
-                MenuTile("SCR-260", "販売プロファイル", "時間帯別価格・税区分", onProfiles, Modifier.weight(1f))
+                MenuTile("SCR-620", "商品ボタン配置", "最大9ページ・各24ボタン", onLayout, Modifier.weight(1f))
+                MenuTile("SCR-630A", "税区分マスター", "非課税・10%内外税・8%内外税", onTaxes, Modifier.weight(1f))
+                MenuTile("SCR-631", "販売プロファイル", "時間帯別価格・税区分", onProfiles, Modifier.weight(1f))
             }
             Spacer(Modifier.height(16.dp))
             Text(
@@ -262,7 +281,7 @@ private fun DepartmentMasterScreen(
         error = null
     }
 
-    MasterSplitScreen("SCR-220", "部門マスター", onBack, left = {
+    MasterSplitScreen("SCR-610", "部門マスター", onBack, left = {
         MasterListHeader("部門一覧", onNew = { selected = null })
         LazyColumn(Modifier.fillMaxSize()) {
             items(rows, key = { it.id }) { row ->
@@ -320,7 +339,7 @@ private fun GroupMasterScreen(
         error = null
     }
 
-    MasterSplitScreen("SCR-230", "グループマスター", onBack, left = {
+    MasterSplitScreen("SCR-610", "グループマスター", onBack, left = {
         MasterListHeader("グループ一覧", onNew = { selected = null })
         LazyColumn(Modifier.fillMaxSize()) {
             items(rows, key = { it.id }) { row ->
@@ -360,6 +379,7 @@ private fun ProductMasterScreen(
     store: CatalogMasterStore,
     refresh: Int,
     actor: String,
+    initialBarcode: String,
     onSaved: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -370,9 +390,11 @@ private fun ProductMasterScreen(
     var productId by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var kana by remember { mutableStateOf("") }
-    var barcode by remember { mutableStateOf("") }
+    var receiptShortName by remember { mutableStateOf("") }
+    var barcode by remember(initialBarcode) { mutableStateOf(initialBarcode) }
     var price by remember { mutableStateOf("0") }
     var tax by remember { mutableStateOf(TaxCategory.INCLUDED_10) }
+    var quantityMode by remember { mutableStateOf(QuantityMode.INTEGER) }
     var departmentId by remember { mutableStateOf<Long?>(null) }
     var groupId by remember { mutableStateOf<Long?>(null) }
     var enabled by remember { mutableStateOf(true) }
@@ -380,14 +402,23 @@ private fun ProductMasterScreen(
     var page by remember { mutableStateOf("1") }
     var slot by remember { mutableStateOf("1") }
     var error by remember { mutableStateOf<String?>(null) }
+    var showProductDetailsV199 by remember { mutableStateOf(false) }
+    var productQueryV205 by remember { mutableStateOf("") }
+    var productEditRevisionV205 by remember { mutableIntStateOf(0) }
+    var useInitialBarcodeV205 by remember(initialBarcode) { mutableStateOf(true) }
+    val visibleProductsV205 = products.filter { row ->
+        productQueryV205.isBlank() || listOf(row.name, row.productId, row.barcode.orEmpty(), row.kana.orEmpty()).any { it.contains(productQueryV205.trim(), ignoreCase = true) }
+    }
 
-    LaunchedEffect(selected?.productId) {
+    LaunchedEffect(selected?.productId, productEditRevisionV205) {
         productId = selected?.productId.orEmpty()
         name = selected?.name.orEmpty()
         kana = selected?.kana.orEmpty()
-        barcode = selected?.barcode.orEmpty()
+        receiptShortName = selected?.receiptShortName.orEmpty()
+        barcode = selected?.barcode ?: initialBarcode.takeIf { useInitialBarcodeV205 }.orEmpty()
         price = selected?.basePrice?.toString() ?: "0"
         tax = selected?.baseTaxCategory ?: TaxCategory.INCLUDED_10
+        quantityMode = selected?.quantityMode ?: QuantityMode.INTEGER
         departmentId = selected?.departmentId ?: departments.firstOrNull()?.id
         groupId = selected?.groupId
         enabled = selected?.enabled ?: true
@@ -395,16 +426,23 @@ private fun ProductMasterScreen(
         page = selected?.pageNo?.toString() ?: "1"
         slot = selected?.slotNo?.toString() ?: nextFreeSlot(products).toString()
         error = null
+        showProductDetailsV199 = false
     }
 
-    MasterSplitScreen("SCR-210", "商品マスター", onBack, leftWeight = 0.44f, left = {
-        MasterListHeader("商品一覧 ${products.size}件", onNew = { selected = null })
+    MasterSplitScreen("SCR-600", "商品マスター", onBack, leftWeight = 0.44f, left = {
+        MasterListHeader("商品一覧 ${visibleProductsV205.size}件", onNew = {
+            useInitialBarcodeV205 = false
+            selected = null
+            productEditRevisionV205++
+        })
+        MasterField(productQueryV205, { productQueryV205 = it }, "商品名・コードで検索")
         LazyColumn(Modifier.fillMaxSize()) {
-            items(products, key = { it.productId }) { row ->
+            if (visibleProductsV205.isEmpty()) item { Text("該当する商品がありません", color = Color.DarkGray) }
+            items(visibleProductsV205, key = { it.productId }) { row ->
                 val dept = departments.firstOrNull { it.id == row.departmentId }?.name ?: "未分類"
                 MasterListRow(
                     title = "${row.productId}  ${row.name}",
-                    subtitle = "${row.basePrice}円 / ${row.baseTaxCategory.displayName} / $dept / ${row.pageNo}P-${row.slotNo}",
+                    subtitle = "${row.basePrice}円 / ${row.baseTaxCategory.displayName} / ${row.quantityMode.displayName} / $dept / ${row.pageNo}P-${row.slotNo}",
                     selected = selected?.productId == row.productId,
                     disabled = !row.enabled,
                     onClick = { selected = row },
@@ -412,24 +450,29 @@ private fun ProductMasterScreen(
             }
         }
     }, right = {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             Text(if (selected == null) "商品を追加" else "商品を編集", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = CmNavy)
             Spacer(Modifier.height(10.dp))
             MasterField(productId, { productId = it }, "商品コード", enabled = selected == null)
             MasterField(name, { name = it }, "商品名")
-            MasterField(kana, { kana = it.take(60) }, "かな（検索用・任意）")
             MasterField(barcode, { barcode = it.filterNot(Char::isWhitespace).take(64) }, "バーコード（任意・一意）")
             MasterField(price, { price = it.filter(Char::isDigit).take(8) }, "基準価格（円）", KeyboardType.Number)
-            CycleButton("税区分", tax.displayName) { tax = TaxCategory.entries[(tax.ordinal + 1) % TaxCategory.entries.size] }
-            CycleButton("部門", departments.firstOrNull { it.id == departmentId }?.name ?: "未設定") {
-                departmentId = nextId(departments.map { it.id }, departmentId)
+            CatalogChoiceV205("税区分", tax.displayName, TaxCategory.entries.map { it to it.displayName }) { tax = it }
+            CatalogChoiceV205("部門", departments.firstOrNull { it.id == departmentId }?.name ?: "未設定", departments.map { it.id to it.name }) {
+                departmentId = it
                 val validGroups = groups.filter { it.departmentId == departmentId }
                 if (groupId !in validGroups.map { it.id }) groupId = validGroups.firstOrNull()?.id
             }
             val availableGroups = groups.filter { departmentId == null || it.departmentId == departmentId }
-            CycleButton("グループ", availableGroups.firstOrNull { it.id == groupId }?.name ?: "未設定") {
-                groupId = nextNullableId(availableGroups.map { it.id }, groupId)
-            }
+            CatalogChoiceV205("グループ", availableGroups.firstOrNull { it.id == groupId }?.name ?: "未設定",
+                listOf<Pair<Long?, String>>(null to "未設定") + availableGroups.map { it.id to it.name }) { groupId = it }
+            EnabledCheck(enabled, { enabled = it })
+            SimpleSettingsDetailsV199(showProductDetailsV199) { showProductDetailsV199 = !showProductDetailsV199 }
+            if (showProductDetailsV199) {
+            MasterField(receiptShortName, { receiptShortName = it.take(60) }, "レシート用短縮名（任意）")
+            MasterField(kana, { kana = it.take(60) }, "かな（検索用・任意）")
+            CatalogChoiceV205("数量方式", quantityMode.displayName, QuantityMode.entries.map { it to it.displayName }) { quantityMode = it }
+            Text("整数＝通常商品、量り売り＝0.01単位の小数数量を許可します。", color = Color.DarkGray, fontSize = 12.sp)
             CycleButton("ボタン色", color) {
                 val colors = CatalogMasterStore.BUTTON_COLORS.toList().sorted()
                 color = colors[(colors.indexOf(color).coerceAtLeast(0) + 1) % colors.size]
@@ -438,10 +481,11 @@ private fun ProductMasterScreen(
                 Box(Modifier.weight(1f)) { MasterField(page, { page = it.filter(Char::isDigit).take(1) }, "ページ", KeyboardType.Number) }
                 Box(Modifier.weight(1f)) { MasterField(slot, { slot = it.filter(Char::isDigit).take(2) }, "位置1～24", KeyboardType.Number) }
             }
-            EnabledCheck(enabled, { enabled = it })
-            ErrorText(error)
-            Spacer(Modifier.height(14.dp))
-            SaveButton {
+            }
+        }
+        ErrorText(error)
+        Spacer(Modifier.height(6.dp))
+        SaveButton {
                 error = runCatching {
                     store.saveProduct(
                         originalId = selected?.productId,
@@ -458,13 +502,15 @@ private fun ProductMasterScreen(
                         actor = actor,
                         kana = kana,
                         barcode = barcode,
+                        receiptShortName = receiptShortName,
+                        quantityMode = quantityMode,
                     )
                     onSaved()
+                    useInitialBarcodeV205 = false
                     selected = null
+                    productEditRevisionV205++
                 }.exceptionOrNull()?.message
             }
-            Spacer(Modifier.height(18.dp))
-        }
     })
 }
 
@@ -477,24 +523,49 @@ private fun ButtonLayoutScreen(
     onBack: () -> Unit,
 ) {
     val products = remember(refresh) { store.listProducts(false) }
-    var selectedId by remember { mutableStateOf(products.firstOrNull()?.productId) }
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    var pendingSlotV206 by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var layoutQueryV206 by remember { mutableStateOf("") }
+    var layoutMessageV206 by remember { mutableStateOf<String?>(null) }
     var page by remember { mutableIntStateOf(products.firstOrNull()?.pageNo ?: 1) }
     var error by remember { mutableStateOf<String?>(null) }
     val selected = products.firstOrNull { it.productId == selectedId }
+    val pending = pendingSlotV206
+    if (pending != null && selected != null) {
+        val destination = products.firstOrNull { it.pageNo == pending.first && it.slotNo == pending.second }
+        AlertDialog(
+            onDismissRequest = { pendingSlotV206 = null },
+            title = { Text(if (destination == null) "商品を移動しますか？" else "商品を入れ替えますか？") },
+            text = { Text("${selected.name} → ${pending.first}ページ・${pending.second}番" +
+                (destination?.let { "\n${it.name} と入れ替えます" } ?: "")) },
+            confirmButton = {
+                Button(onClick = {
+                    pendingSlotV206 = null
+                    error = runCatching {
+                        store.moveProduct(selected.productId, pending.first, pending.second, actor)
+                        layoutMessageV206 = "${selected.name} の配置を変更しました"
+                        onSaved()
+                    }.exceptionOrNull()?.message
+                }) { Text("配置を確定") }
+            },
+            dismissButton = { TextButton(onClick = { pendingSlotV206 = null }) { Text("やめる") } },
+        )
+    }
 
     Column(Modifier.fillMaxSize()) {
-        CatalogHeader("SCR-240", "商品ボタン配置", onBack)
+        CatalogHeader("SCR-620", "商品ボタン配置", onBack)
         Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            CatalogPanel(Modifier.width(330.dp).fillMaxHeight()) {
+            CatalogPanel(Modifier.weight(0.45f).fillMaxHeight()) {
                 Text("移動する商品", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = CmNavy)
+                MasterField(layoutQueryV206, { layoutQueryV206 = it }, "商品名で検索")
                 Spacer(Modifier.height(8.dp))
                 LazyColumn(Modifier.weight(1f)) {
-                    items(products, key = { it.productId }) { product ->
+                    items(products.filter { it.name.contains(layoutQueryV206.trim(), ignoreCase = true) || it.productId.contains(layoutQueryV206.trim(), ignoreCase = true) }, key = { it.productId }) { product ->
                         MasterListRow(
                             title = product.name,
                             subtitle = "${product.pageNo}P-${product.slotNo} / ${product.basePrice}円",
                             selected = selectedId == product.productId,
-                            onClick = { selectedId = product.productId; page = product.pageNo; error = null },
+                            onClick = { selectedId = product.productId; page = product.pageNo; error = null; layoutMessageV206 = null },
                         )
                     }
                 }
@@ -507,25 +578,20 @@ private fun ButtonLayoutScreen(
                     Spacer(Modifier.width(8.dp))
                     OutlinedButton(onClick = { page = if (page >= 9) 1 else page + 1 }) { Text("次") }
                 }
-                Text("商品を選択して配置先を押してください。配置済み位置へ移動すると2商品を入れ替えます。", color = Color.DarkGray)
+                Text(selected?.let { "移動する商品：${it.name}。配置先を選んでください" } ?: "左の商品一覧から移動する商品を選んでください", color = CmNavy, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     repeat(6) { row ->
-                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             repeat(4) { column ->
                                 val slotNo = row * 4 + column + 1
                                 val product = products.firstOrNull { it.pageNo == page && it.slotNo == slotNo }
                                 Button(
                                     onClick = {
-                                        val target = selected
-                                        if (target != null) {
-                                            error = runCatching {
-                                                store.moveProduct(target.productId, page, slotNo, actor)
-                                                onSaved()
-                                            }.exceptionOrNull()?.message
-                                        }
+                                        pendingSlotV206 = page to slotNo
                                     },
-                                    modifier = Modifier.weight(1f).fillMaxHeight().padding(vertical = 3.dp),
+                                    enabled = selected != null && product?.productId != selectedId,
+                                    modifier = Modifier.weight(1f).heightIn(min = 64.dp).padding(vertical = 3.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = layoutColor(product?.buttonColor),
                                         contentColor = CmNavy,
@@ -544,6 +610,7 @@ private fun ButtonLayoutScreen(
                     }
                 }
                 ErrorText(error)
+                if (error == null) layoutMessageV206?.let { Text(it, color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -573,7 +640,7 @@ private fun TaxMasterScreen(
         error = null
     }
 
-    MasterSplitScreen("SCR-250", "税区分マスター", onBack, left = {
+    MasterSplitScreen("SCR-630A", "税区分マスター", onBack, left = {
         Text("税区分一覧", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = CmNavy)
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.fillMaxSize()) {
@@ -649,7 +716,7 @@ private fun SalesProfileScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        CatalogHeader("SCR-260", "販売プロファイル", onBack)
+        CatalogHeader("SCR-631", "販売プロファイル", onBack)
         Row(Modifier.fillMaxSize().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CatalogPanel(Modifier.width(330.dp).fillMaxHeight()) {
                 MasterListHeader("プロファイル一覧", onNew = { selected = null })
@@ -769,18 +836,7 @@ private fun MasterSplitScreen(
 
 @Composable
 private fun CatalogHeader(screenId: String, title: String, onBack: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(62.dp).background(CmNavy).padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("つぐレジ", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(18.dp))
-        Text("$screenId  $title", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.weight(1f))
-        OutlinedButton(onClick = onBack, border = BorderStroke(1.dp, Color.White)) {
-            Text("戻る", color = Color.White)
-        }
-    }
+    RegisterTopBarV141(title = title, onBack = onBack)
 }
 
 @Composable
@@ -871,6 +927,23 @@ private fun MasterField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
     )
+}
+
+@Composable
+private fun <T> CatalogChoiceV205(label: String, current: String, choices: List<Pair<T, String>>, onSelected: (T) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { expanded = true }, enabled = choices.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().height(54.dp)) {
+            Text("$label：$current", modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
+            Text("▼")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            choices.forEach { (option, title) ->
+                DropdownMenuItem(text = { Text(title) }, onClick = { expanded = false; onSelected(option) })
+            }
+        }
+    }
 }
 
 @Composable

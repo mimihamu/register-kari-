@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -62,8 +63,11 @@ class ExternalBackupSettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         configureRegisterSystemBars(window)
         setContent {
+            RegisterSafeAreaV141 {
             MaterialTheme {
                 ExternalBackupSettingsScreen(onClose = { finish() })
+            }
+        
             }
         }
     }
@@ -85,6 +89,7 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
     var failureNotifications by remember { mutableStateOf(initial.failureNotificationsEnabled) }
     var status by remember { mutableStateOf(statusStore.load()) }
     var message by remember { mutableStateOf<String?>(null) }
+    var showAdvancedV153 by remember { mutableStateOf(false) }
     var permissionRevision by remember { mutableIntStateOf(0) }
     val notificationPermission = remember(permissionRevision) {
         PrinterNotificationPermissionStatus.read(appContext)
@@ -167,16 +172,7 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
 
     Surface(Modifier.fillMaxSize(), color = EbsBackground) {
         Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().height(64.dp).background(EbsNavy).padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("つぐレジ", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(24.dp))
-                Text("外部自動バックアップ設定", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f))
-                Text("内部バックアップを正本として維持", color = Color.White)
-            }
+            RegisterTopBarV141(title = "外部自動バックアップ", onBack = onClose)
 
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val compact = maxWidth < 980.dp
@@ -197,7 +193,7 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
                             Text("保存先", color = EbsNavy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 destinationLabel ?: "未選択",
-                                color = if (destinationPermission) EbsGreen else EbsRed,
+                                color = if (destinationPermission) EbsGreen else if (treeUriText == null && !enabled) Color.DarkGray else EbsRed,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 18.sp,
                             )
@@ -207,9 +203,9 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
                                     destinationPermission -> "永続書込権限：有効"
                                     else -> "永続書込権限：失効。保存先を選び直してください。"
                                 },
-                                color = if (destinationPermission) EbsGreen else EbsRed,
+                                color = if (destinationPermission) EbsGreen else if (treeUriText == null && !enabled) Color.DarkGray else EbsRed,
                             )
-                            treeUriText?.let { Text(it, color = Color.DarkGray, fontSize = 12.sp) }
+                            // 保存先URIは機密を含む場合があるため、通常画面には表示しない。
                             Row(
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -250,10 +246,6 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
-                            Text(
-                                "Z精算後・定期・手動で作成された内部バックアップを検出し、選択した外部フォルダへ複製します。失敗しても内部バックアップ、売上、Z精算結果は変更しません。",
-                                color = Color.DarkGray,
-                            )
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Switch(
                                     checked = unmeteredOnly,
@@ -264,14 +256,17 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
-                            Text(
-                                "Google Driveを保存先にする場合は、Wi-Fi等で通信可能な状態が必要です。USB・端末フォルダではネットワーク不要です。",
-                                color = Color.DarkGray,
-                                fontSize = 13.sp,
-                            )
                         }
                     }
 
+                    if (status.lastError != null) {
+                        Text("外部バックアップ：${status.lastError}", color = EbsRed, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = { showAdvancedV153 = !showAdvancedV153 },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) { Text(if (showAdvancedV153) "詳細を閉じる" else "実行状態・通知の詳細") }
+                    if (showAdvancedV153) {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = Color.White),
                         modifier = Modifier.fillMaxWidth(),
@@ -376,27 +371,24 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
                             }
                         }
                     }
+                    }
                 }
             }
 
-            Row(
-                Modifier.fillMaxWidth().height(76.dp).background(Color.White)
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                Modifier.fillMaxWidth().background(RegisterSecondaryActionBarColorV159)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                OutlinedButton(
-                    onClick = onClose,
-                    modifier = Modifier.width(220.dp).fillMaxHeight(),
-                ) { Text("戻る", fontWeight = FontWeight.Bold) }
                 message?.let {
-                    Spacer(Modifier.width(18.dp))
                     Text(
                         it,
-                        color = if (it.startsWith("保存") || it.contains("要求") || it.contains("更新")) EbsGreen else EbsRed,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 48.dp)
+                            .verticalScroll(rememberScrollState()),
+                        color = if (it.startsWith("保存しました") || it.startsWith("設定を保存し、") || it == "実行状態を更新しました。") EbsGreen else if (it.startsWith("保存先を選択しました") || it.startsWith("保存先を解除しました")) EbsNavy else EbsRed,
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                Spacer(Modifier.weight(1f))
                 Button(
                     onClick = {
                         val saved = currentDraft(reportError = true)?.let(store::save) ?: return@Button
@@ -419,7 +411,7 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
                             "保存しました。外部自動保存はOFFです。"
                         }
                     },
-                    modifier = Modifier.width(260.dp).height(54.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = EbsBlue),
                 ) { Text("設定を保存", fontWeight = FontWeight.Bold) }
             }

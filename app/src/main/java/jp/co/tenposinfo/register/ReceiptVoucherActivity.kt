@@ -95,11 +95,14 @@ class ReceiptVoucherActivity : ComponentActivity() {
         configureRegisterSystemBars(window)
         val requestedSaleId = ReceiptVoucherNavigation.requestedSaleId(intent)
         setContent {
+            RegisterSafeAreaV141 {
             MaterialTheme {
                 ReceiptVoucherRoute(
                     requestedSaleId = requestedSaleId,
                     onClose = { finish() },
                 )
+            }
+        
             }
         }
     }
@@ -180,6 +183,14 @@ private fun ReceiptVoucherOperationsScreen(
     var issueConfirmation by remember { mutableStateOf(false) }
     var reprintConfirmationId by remember { mutableStateOf<Long?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var saleSearchV207 by remember { mutableStateOf("") }
+    val visibleSalesV207 = sales.filter { sale ->
+        lockedSaleId == sale.id || (lockedSaleId == null && (
+            saleSearchV207.isBlank() || sale.id.toString().contains(saleSearchV207.trim().removePrefix("#")) ||
+            sale.operatorName.contains(saleSearchV207.trim(), ignoreCase = true) ||
+            sale.paymentLabel.contains(saleSearchV207.trim(), ignoreCase = true)
+        ))
+    }
 
     val selectedSale = sales.firstOrNull { it.id == selectedSaleId }
     val availability = selectedSaleId?.let { id -> runCatching { voucherStore.availability(id) }.getOrNull() }
@@ -198,7 +209,7 @@ private fun ReceiptVoucherOperationsScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        VoucherHeader()
+        VoucherHeader(onClose)
         Row(
             Modifier.weight(1f).fillMaxWidth().padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -226,11 +237,17 @@ private fun ReceiptVoucherOperationsScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                     }
-                    if (sales.isEmpty()) {
-                        Text("領収書を発行できる売上がありません", color = Color.Gray)
+                    if (lockedSaleId == null) {
+                        OutlinedTextField(value = saleSearchV207, onValueChange = { saleSearchV207 = it.take(80) },
+                            label = { Text("売上No.・担当・支払で検索") },
+                            singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    if (visibleSalesV207.isEmpty()) {
+                        Text(if (sales.isEmpty()) "領収書を発行できる売上がありません" else "該当する売上がありません", color = Color.Gray)
                     } else {
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(sales, key = { it.id }) { sale ->
+                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(visibleSalesV207, key = { it.id }) { sale ->
                                 val selected = sale.id == selectedSaleId
                                 val saleSelectionEnabled = lockedSaleId == null || lockedSaleId == sale.id
                                 Card(
@@ -288,6 +305,7 @@ private fun ReceiptVoucherOperationsScreen(
                         VoucherAmountRow("売上合計", selectedSale?.let { voucherYen(it.totalAmount) } ?: "-")
                         VoucherAmountRow("発行済み", availability?.let { voucherYen(it.allocatedAmount) } ?: "-")
                         VoucherAmountRow("発行可能残額", availability?.let { voucherYen(it.remainingAmount) } ?: "-", emphasized = true)
+                        if (selectedSale == null) Text("左の一覧から対象の売上を選んでください", color = VoucherDanger, fontWeight = FontWeight.Bold)
                         Text("宛名は空欄可 / 一括上限 ${maxBatchCopies}枚", fontSize = 12.sp, color = Color.DarkGray)
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -342,6 +360,7 @@ private fun ReceiptVoucherOperationsScreen(
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                         )
+                        if (purpose.isBlank()) Text("但し書きを入力してください", color = VoucherDanger, fontWeight = FontWeight.Bold)
                         if (calculation != null && calculation.totalAmount > remaining) {
                             Text("発行合計が発行可能残額を超えています", color = VoucherDanger, fontWeight = FontWeight.Bold)
                         }
@@ -372,6 +391,29 @@ private fun ReceiptVoucherOperationsScreen(
                                     Text(calculation?.let(ReceiptVoucherUiPolicy::confirmationText).orEmpty(), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                                     if ((calculation?.copies ?: 0) > 1) {
                                         Text("複数枚は補助領収書として発行し、各票に『${ReceiptVoucherRenderer.NOT_QUALIFIED_LABEL}』を印字します。", fontSize = 12.sp)
+                                    }
+                                    calculation?.let { calc ->
+                                        Spacer(Modifier.height(8.dp))
+                                        Text("代表票プレビュー（全票は描画しません）", fontWeight = FontWeight.Bold, color = VoucherNavy)
+                                        ReceiptVoucherBatchPreviewPolicyV136.representatives(calc.copies).forEach { representative ->
+                                            Card(
+                                                modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+                                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                                border = BorderStroke(1.dp, VoucherBorder),
+                                            ) {
+                                                Row(
+                                                    Modifier.fillMaxWidth().padding(8.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    Column {
+                                                        Text("${representative.label}  ${representative.sequenceNo}/${calc.copies}", fontWeight = FontWeight.Bold)
+                                                        Text("${addressee.ifBlank { "宛名空欄" }} / $purpose", fontSize = 12.sp, color = Color.DarkGray)
+                                                    }
+                                                    Text(voucherYen(calc.unitAmount), fontWeight = FontWeight.Bold, color = VoucherNavy)
+                                                }
+                                            }
+                                        }
                                     }
                                     Spacer(Modifier.height(8.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -516,17 +558,14 @@ private fun ReceiptVoucherOperationsScreen(
             }
         }
         Row(
-            Modifier.fillMaxWidth().height(64.dp).background(Color.White).padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.End,
         ) {
-            Text("領収書履歴は削除せず、再発行も履歴へ追記します", color = Color.DarkGray)
-            Spacer(Modifier.weight(1f))
-            OutlinedButton(
-                onClick = { context.startActivity(ReceiptVoucherNavigation.ledgerIntent(context, selectedSaleId)) },
-                modifier = Modifier.heightIn(min = 46.dp),
-            ) { Text("運用台帳・印刷状態") }
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = onClose, modifier = Modifier.heightIn(min = 46.dp)) { Text("管理メニューへ戻る") }
+        OutlinedButton(
+            onClick = { context.startActivity(ReceiptVoucherNavigation.ledgerIntent(context, selectedSaleId)) },
+            modifier = Modifier.heightIn(min = 46.dp),
+        ) { Text("運用台帳・印刷状態") }
+
         }
     }
 }
@@ -545,15 +584,8 @@ private fun VoucherAmountRow(label: String, value: String, emphasized: Boolean =
 }
 
 @Composable
-private fun VoucherHeader() {
-    Row(
-        Modifier.fillMaxWidth().height(58.dp).background(VoucherNavy).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("つぐレジ", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(20.dp))
-        Text("領収書発行・再発行", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-    }
+private fun VoucherHeader(onClose: () -> Unit) {
+    RegisterTopBarV141(title = "領収書発行・再発行", onBack = onClose)
 }
 
 @Composable

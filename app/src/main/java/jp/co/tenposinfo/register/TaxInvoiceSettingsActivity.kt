@@ -3,6 +3,8 @@ package jp.co.tenposinfo.register
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -47,8 +49,11 @@ class TaxInvoiceSettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         configureRegisterSystemBars(window)
         setContent {
+            RegisterSafeAreaV141 {
             MaterialTheme {
                 TaxInvoiceSettingsScreen(onClose = { finish() })
+            }
+        
             }
         }
     }
@@ -59,37 +64,37 @@ private fun TaxInvoiceSettingsScreen(onClose: () -> Unit) {
     val context = LocalContext.current
     val store = remember { TaxInvoiceSettingsStore(context.applicationContext) }
     val initial = remember { store.load() }
+    var savedTaxV211 by remember { mutableStateOf(initial) }
     var policy by remember { mutableStateOf(initial.mixedTaxPolicy) }
+    var aggregationBasis by remember { mutableStateOf(initial.invoiceAggregationBasis) }
     var storeName by remember { mutableStateOf(initial.issuer.storeName) }
     var address by remember { mutableStateOf(initial.issuer.address) }
     var phone by remember { mutableStateOf(initial.issuer.phone) }
     var registration by remember { mutableStateOf(initial.issuer.registrationNumber) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var showTaxDetailsV199 by remember { mutableStateOf(false) }
+    val draftTaxV211 = TaxInvoiceSettings(
+        mixedTaxPolicy = policy,
+        invoiceAggregationBasis = aggregationBasis,
+        issuer = InvoiceIssuerProfile(storeName, address, phone, registration),
+    )
+    val closeTaxV211 = rememberUnsavedSettingsExitV211(draftTaxV211 != savedTaxV211, onClose)
 
     Surface(Modifier.fillMaxSize(), color = TiBackground) {
         Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().height(62.dp).background(TiNavy).padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("つぐレジ", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(22.dp))
-                Text("SCR-275  税計算・インボイス設定", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = onClose) { Text("閉じる", color = Color.White) }
-            }
+            RegisterTopBarV141(title = "税計算・インボイス設定", onBack = closeTaxV211)
 
             Row(
-                Modifier.weight(1f).fillMaxWidth().padding(20.dp),
+                Modifier.weight(1f).fillMaxWidth().padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Card(
+                if (showTaxDetailsV199) Card(
                     Modifier.weight(0.92f).fillMaxSize(),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     border = BorderStroke(1.dp, TiBorder),
                 ) {
-                    Column(Modifier.fillMaxSize().padding(18.dp)) {
+                    Column(Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState())) {
                         Text("同率の内税・外税混在", color = TiNavy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(12.dp))
                         MixedPolicyButton("許可", "警告なしで会計できます", MixedTaxPolicy.ALLOW, policy) { policy = it }
@@ -97,10 +102,25 @@ private fun TaxInvoiceSettingsScreen(onClose: () -> Unit) {
                         MixedPolicyButton("警告", "会計画面で確認操作後に確定できます", MixedTaxPolicy.WARN, policy) { policy = it }
                         Spacer(Modifier.height(8.dp))
                         MixedPolicyButton("禁止", "商品税区分を直すまで会計確定できません（既定）", MixedTaxPolicy.BLOCK, policy) { policy = it }
-                        Spacer(Modifier.height(18.dp))
+                        Spacer(Modifier.height(16.dp))
+                        Text("適格請求書の税率別対価額", color = TiNavy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        AggregationBasisButton(
+                            title = "税込へ統一",
+                            value = InvoiceAggregationBasisV136.TAX_INCLUDED,
+                            selected = aggregationBasis,
+                        ) { aggregationBasis = it }
+                        Spacer(Modifier.height(6.dp))
+                        AggregationBasisButton(
+                            title = "税抜へ統一",
+                            value = InvoiceAggregationBasisV136.TAX_EXCLUDED,
+                            selected = aggregationBasis,
+                        ) { aggregationBasis = it }
+                        Spacer(Modifier.height(12.dp))
                         Text(
-                            "混在時も税率ごとの税額は、値引後金額を集計し、税率単位で最後に1回だけ端数処理します。",
+                            "同一税率の内税・外税が混在しても、税額は税率ごとに最後に1回だけ端数処理します。選択した対価額基準は会計時に保存され、後から設定を変えても過去伝票は変わりません。",
                             color = Color.DarkGray,
+                            fontSize = 13.sp,
                         )
                     }
                 }
@@ -110,9 +130,11 @@ private fun TaxInvoiceSettingsScreen(onClose: () -> Unit) {
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     border = BorderStroke(1.dp, TiBorder),
                 ) {
-                    Column(Modifier.fillMaxSize().padding(18.dp)) {
-                        Text("適格請求書発行者・店舗情報", color = TiNavy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(10.dp))
+                    Column(Modifier.fillMaxSize().padding(12.dp)) {
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        Text("インボイス発行者", color = TiNavy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        SimpleSettingsDetailsV199(showTaxDetailsV199) { showTaxDetailsV199 = !showTaxDetailsV199 }
+                        Spacer(Modifier.height(6.dp))
                         OutlinedTextField(
                             value = storeName,
                             onValueChange = { storeName = it.take(80) },
@@ -147,6 +169,7 @@ private fun TaxInvoiceSettingsScreen(onClose: () -> Unit) {
                         }
                         Spacer(Modifier.height(8.dp))
                         Text("登録番号が空欄の場合はレシートへ印字しません。実際に交付する前に正しい情報を登録してください。", color = TiDanger, fontSize = 13.sp)
+                        }
                         if (!error.isNullOrBlank()) {
                             Spacer(Modifier.height(8.dp))
                             Text(error!!, color = TiDanger, fontWeight = FontWeight.Bold)
@@ -155,17 +178,25 @@ private fun TaxInvoiceSettingsScreen(onClose: () -> Unit) {
                             Spacer(Modifier.height(8.dp))
                             Text(message!!, color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold)
                         }
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.height(6.dp))
                         Button(
                             onClick = {
                                 runCatching {
                                     store.save(
                                         TaxInvoiceSettings(
                                             mixedTaxPolicy = policy,
+                                            invoiceAggregationBasis = aggregationBasis,
                                             issuer = InvoiceIssuerProfile(storeName, address, phone, registration),
                                         ),
                                     )
                                 }.onSuccess {
+                                    savedTaxV211 = it
+                                    policy = it.mixedTaxPolicy
+                                    aggregationBasis = it.invoiceAggregationBasis
+                                    storeName = it.issuer.storeName
+                                    address = it.issuer.address
+                                    phone = it.issuer.phone
+                                    registration = it.issuer.registrationNumber
                                     error = null
                                     message = "税計算・インボイス設定を保存しました"
                                 }.onFailure {
@@ -202,5 +233,21 @@ private fun MixedPolicyButton(
             Text(title, modifier = Modifier.width(62.dp), color = TiNavy, fontWeight = FontWeight.Bold)
             Text(description, color = Color.DarkGray, fontSize = 13.sp)
         }
+    }
+}
+
+@Composable
+private fun AggregationBasisButton(
+    title: String,
+    value: InvoiceAggregationBasisV136,
+    selected: InvoiceAggregationBasisV136,
+    onSelect: (InvoiceAggregationBasisV136) -> Unit,
+) {
+    OutlinedButton(
+        onClick = { onSelect(value) },
+        modifier = Modifier.fillMaxWidth().height(46.dp),
+        border = BorderStroke(if (selected == value) 3.dp else 1.dp, if (selected == value) TiDanger else TiBorder),
+    ) {
+        Text(title, color = TiNavy, fontWeight = FontWeight.Bold)
     }
 }

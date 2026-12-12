@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -66,8 +67,11 @@ class AutoBackupSettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         configureRegisterSystemBars(window)
         setContent {
+            RegisterSafeAreaV141 {
             MaterialTheme {
                 AutoBackupSettingsScreen(onClose = { finish() })
+            }
+        
             }
         }
     }
@@ -82,8 +86,11 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
     var periodicEnabled by remember { mutableStateOf(initial.periodicEnabled) }
     var cadence by remember { mutableStateOf(initial.cadence) }
     var preferredHourText by remember { mutableStateOf(initial.preferredHour.toString()) }
+    var preferredWeekday by remember { mutableIntStateOf(initial.preferredWeekday) }
+    var settlementAutoBackupEnabled by remember { mutableStateOf(initial.settlementAutoBackupEnabled) }
     var zRetentionText by remember { mutableStateOf(initial.zRetentionBusinessDays.toString()) }
     var monthlyRetentionText by remember { mutableStateOf(initial.monthlyRetentionMonths.toString()) }
+    var retentionGenerationsText by remember { mutableStateOf(initial.retentionGenerations.toString()) }
     var failureNotificationsEnabled by remember { mutableStateOf(initial.failureNotificationsEnabled) }
     var message by remember { mutableStateOf<String?>(null) }
     var permissionRevision by remember { mutableIntStateOf(0) }
@@ -100,15 +107,19 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
         val hour = preferredHourText.toIntOrNull()
         val zDays = zRetentionText.toIntOrNull()
         val months = monthlyRetentionText.toIntOrNull()
+        val retentionGenerations = retentionGenerationsText.toIntOrNull()
         return runCatching {
             AutoBackupSettingsPolicy.validated(
                 AutoBackupSettings(
-                    periodicEnabled = periodicEnabled,
-                    cadence = cadence,
+                    periodicEnabled = true,
+                    cadence = PeriodicBackupCadence.DAILY,
                     preferredHour = hour ?: error("実行時刻を入力してください"),
+                    retentionGenerations = retentionGenerations ?: error("保持世代を入力してください"),
                     zRetentionBusinessDays = zDays ?: error("Z精算保持営業日を入力してください"),
                     monthlyRetentionMonths = months ?: error("定期保持月数を入力してください"),
                     failureNotificationsEnabled = failureNotificationsEnabled,
+                    preferredWeekday = preferredWeekday,
+                    settlementAutoBackupEnabled = true,
                 ),
             )
         }.onFailure { if (reportError) message = it.message }.getOrNull()
@@ -133,21 +144,14 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
             nowMillis = System.currentTimeMillis(),
             preferredHour = it.preferredHour,
             zoneId = ZoneId.systemDefault(),
+            cadence = it.cadence,
+            preferredWeekday = it.preferredWeekday,
         )
     }
 
     Surface(Modifier.fillMaxSize(), color = AbsBackground) {
         Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().height(64.dp).background(AbsNavy).padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("つぐレジ", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(24.dp))
-                Text("定期バックアップ・通知設定", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f))
-                Text("Z精算後バックアップは常時有効", color = Color.White)
-            }
+            RegisterTopBarV141(title = "定期バックアップ", onBack = onClose)
 
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val compact = maxWidth < 980.dp
@@ -158,44 +162,23 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
                 Column(contentModifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("定期バックアップ", color = AbsNavy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Switch(checked = periodicEnabled, onCheckedChange = { periodicEnabled = it; message = null })
-                                Text(if (periodicEnabled) "定期バックアップ：ON" else "定期バックアップ：OFF", fontWeight = FontWeight.Bold)
-                            }
+                            Text("1日1回の暗号化バックアップは常時有効", color = AbsGreen, fontWeight = FontWeight.Bold)
+                            Text("Z精算後バックアップは常時有効", color = AbsGreen, fontWeight = FontWeight.Bold)
                             Text(
-                                "端末の空き容量とバッテリー残量が安全な時にWorkManagerが実行します。指定時刻は目安で、端末停止中は次回起動後に遅れて実行されます。",
+                                "実行時刻は目安です。端末停止中や容量・電池不足時は遅れて実行されます。",
                                 color = Color.DarkGray,
                             )
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                PeriodicBackupCadence.entries.forEach { option ->
-                                    val selected = cadence == option
-                                    if (selected) {
-                                        Button(
-                                            onClick = { cadence = option },
-                                            modifier = Modifier.weight(1f).height(50.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = AbsBlue),
-                                        ) { Text(option.displayName, fontWeight = FontWeight.Bold) }
-                                    } else {
-                                        OutlinedButton(
-                                            onClick = { cadence = option },
-                                            modifier = Modifier.weight(1f).height(50.dp),
-                                        ) { Text(option.displayName) }
-                                    }
-                                }
-                            }
                             OutlinedTextField(
                                 value = preferredHourText,
                                 onValueChange = { preferredHourText = it.filter(Char::isDigit).take(2); message = null },
                                 label = { Text("実行時刻（0～23時）") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                enabled = periodicEnabled,
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Text(
-                                if (preview == null) "次回予定：定期バックアップOFF" else "次回予定（目安）：${formatBackupSchedule(preview)}",
-                                color = if (preview == null) Color.DarkGray else AbsGreen,
+                                preview?.let { "次回予定（目安）：${formatBackupSchedule(it)}" } ?: "入力値を確認してください",
+                                color = if (preview != null) AbsGreen else AbsRed,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -204,44 +187,15 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("保存世代", color = AbsNavy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("手動作成・外部取込・今すぐ実行は自動削除しません。最新の正常バックアップと復元予約中ファイルも必ず保護します。")
-                            if (compact) {
-                                OutlinedTextField(
-                                    value = zRetentionText,
-                                    onValueChange = { zRetentionText = it.filter(Char::isDigit).take(2); message = null },
-                                    label = { Text("Z精算バックアップ保持営業日（1～90）") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                OutlinedTextField(
-                                    value = monthlyRetentionText,
-                                    onValueChange = { monthlyRetentionText = it.filter(Char::isDigit).take(2); message = null },
-                                    label = { Text("定期バックアップ保持月数（1～36）") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            } else {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    OutlinedTextField(
-                                        value = zRetentionText,
-                                        onValueChange = { zRetentionText = it.filter(Char::isDigit).take(2); message = null },
-                                        label = { Text("Z精算バックアップ保持営業日（1～90）") },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    OutlinedTextField(
-                                        value = monthlyRetentionText,
-                                        onValueChange = { monthlyRetentionText = it.filter(Char::isDigit).take(2); message = null },
-                                        label = { Text("定期バックアップ保持月数（1～36）") },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                            }
+                            Text("初期値30世代。容量不足時は古い成功世代から整理します。手動作成・復元予約中は保護します。")
+                            OutlinedTextField(
+                                value = retentionGenerationsText,
+                                onValueChange = { retentionGenerationsText = it.filter(Char::isDigit).take(3); message = null },
+                                label = { Text("バックアップ保持世代（7～365）") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
 
@@ -291,7 +245,7 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("外部自動保存", color = AbsNavy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("Google Drive・USB・端末フォルダへ内部バックアップを自動複製します。外部保存に失敗しても内部バックアップとZ精算結果は維持します。")
+                            Text("外部保存に失敗しても、内部バックアップとZ精算結果は維持します。")
                             OutlinedButton(
                                 onClick = { context.startActivity(Intent(context, ExternalBackupSettingsActivity::class.java)) },
                                 modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -301,18 +255,20 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
                 }
             }
 
-            Row(
-                Modifier.fillMaxWidth().height(76.dp).background(Color.White).padding(horizontal = 18.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                Modifier.fillMaxWidth().background(RegisterSecondaryActionBarColorV159)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                OutlinedButton(onClick = onClose, modifier = Modifier.width(220.dp).fillMaxHeight()) {
-                    Text("戻る", fontWeight = FontWeight.Bold)
-                }
                 message?.let {
-                    Spacer(Modifier.width(18.dp))
-                    Text(it, color = if (it.startsWith("保存")) AbsGreen else AbsRed, fontWeight = FontWeight.Bold)
+                    Text(
+                        it,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 48.dp)
+                            .verticalScroll(rememberScrollState()),
+                        color = if (it.startsWith("保存しました")) AbsGreen else AbsRed,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
-                Spacer(Modifier.weight(1f))
                 Button(
                     onClick = {
                         val settings = draft(reportError = true) ?: return@Button
@@ -322,19 +278,17 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
                         AutoBackupAudit.record(
                             appContext,
                             "DATA_BACKUP_SETTINGS_UPDATED",
-                            "periodic=${saved.periodicEnabled} / cadence=${saved.cadence.name} / hour=${saved.preferredHour} / zDays=${saved.zRetentionBusinessDays} / months=${saved.monthlyRetentionMonths} / notify=${saved.failureNotificationsEnabled}",
+                            "periodic=${saved.periodicEnabled} / cadence=${saved.cadence.name} / hour=${saved.preferredHour} / weekday=${saved.preferredWeekday} / settlementAutoBackup=${saved.settlementAutoBackupEnabled} / retention=${saved.retentionGenerations} / zDays=${saved.zRetentionBusinessDays} / months=${saved.monthlyRetentionMonths} / notify=${saved.failureNotificationsEnabled}",
                             actor,
                         )
                         if (!saved.failureNotificationsEnabled) {
                             AutoBackupFailureNotificationCoordinator.clear(appContext)
                         }
-                        message = if (schedule.nextScheduledAt == null) {
-                            "保存しました。定期バックアップはOFFです。"
-                        } else {
-                            "保存しました。次回予定 ${formatBackupSchedule(schedule.nextScheduledAt)}"
-                        }
+                        message = schedule.nextScheduledAt?.let {
+                            "保存しました。次回予定 ${formatBackupSchedule(it)}"
+                        } ?: "保存しました。毎日バックアップを再登録しました。"
                     },
-                    modifier = Modifier.width(260.dp).height(54.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AbsBlue),
                 ) { Text("設定を保存", fontWeight = FontWeight.Bold) }
             }
