@@ -563,6 +563,10 @@ private fun OperatorMasterScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var showPermissionsV150 by remember { mutableStateOf(false) }
     var newOperatorRevisionV207 by remember { mutableStateOf(0) }
+    fun operatorDraftV212(): List<Any?> = listOf(code, name, role, enabled, pinRequired, permissions)
+    var savedOperatorV212 by remember { mutableStateOf<List<Any?>?>(null) }
+    val operatorDirtyV212 = pin.isNotBlank() || (savedOperatorV212 != null && operatorDraftV212() != savedOperatorV212)
+    val protectOperatorV212 = rememberDraftTransitionV212(operatorDirtyV212)
 
     LaunchedEffect(selected?.id, selected?.updatedAt, newOperatorRevisionV207) {
         if (selected == null) {
@@ -582,11 +586,12 @@ private fun OperatorMasterScreen(
             pinRequired = selected.pinRequired
             permissions = selected.permissions
         }
+        savedOperatorV212 = operatorDraftV212()
     }
 
     Column(Modifier.fillMaxSize()) {
         AsHeader("SCR-650", "担当者・権限マスター", "有効 ${operators.count { it.enabled }}名", onBack = {
-            if (showPermissionsV150) showPermissionsV150 = false else onBack()
+            if (showPermissionsV150) showPermissionsV150 = false else protectOperatorV212(onBack)
         }, action = {
             OutlinedButton(
                 onClick = { showPermissionsV150 = !showPermissionsV150 },
@@ -603,7 +608,7 @@ private fun OperatorMasterScreen(
                     Text("担当者一覧", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = AsNavy)
                     Spacer(Modifier.weight(1f))
                     Button(
-                        onClick = { selectedId = null; message = null; newOperatorRevisionV207++ },
+                        onClick = { protectOperatorV212 { selectedId = null; message = null; newOperatorRevisionV207++ } },
                         colors = ButtonDefaults.buttonColors(containerColor = AsBlue),
                     ) { Text("新規") }
                 }
@@ -615,7 +620,7 @@ private fun OperatorMasterScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .background(if (selectedRow) AsPaleBlue else Color.Transparent)
-                                .clickable { selectedId = operator.id; message = null }
+                                .clickable { if (selectedId != operator.id) protectOperatorV212 { selectedId = operator.id; message = null } }
                                 .padding(horizontal = 10.dp, vertical = 10.dp),
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -631,10 +636,12 @@ private fun OperatorMasterScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = { store.moveOperator(selected.id, -1, actorName); revision++ },
+                            enabled = !operatorDirtyV212,
                             modifier = Modifier.weight(1f),
                         ) { Text("上へ") }
                         OutlinedButton(
                             onClick = { store.moveOperator(selected.id, 1, actorName); revision++ },
+                            enabled = !operatorDirtyV212,
                             modifier = Modifier.weight(1f),
                         ) { Text("下へ") }
                     }
@@ -711,9 +718,12 @@ private fun OperatorMasterScreen(
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AsBlue),
                 ) { Text("保存", fontWeight = FontWeight.Bold) }
-                if (message != null) {
+                if (operatorDirtyV212) Text("未保存の変更があります", color = AsDanger)
+                if (message != null && !operatorDirtyV212) {
                     Spacer(Modifier.height(8.dp))
                     Text(message.orEmpty(), color = resultColor(message.orEmpty()))
+                } else if (message != null && !message.orEmpty().startsWith("保存しました")) {
+                    Text(message.orEmpty(), color = AsDanger)
                 }
             }
 
@@ -865,6 +875,11 @@ private fun PrinterSettingsScreen(
         drawerOffMillis = drawerOffMillis.toIntOrNull() ?: 0,
     )
 
+    fun printerDraftV212(): List<Any?> = listOf(
+        currentConfiguration(), port, printableDotWidth, feedLines, timeout, drawerOnMillis, drawerOffMillis,
+    )
+    var savedPrinterV212 by remember { mutableStateOf(printerDraftV212()) }
+
     fun loadProfile(configuration: PrinterConfiguration) {
         selectedPrinterId = configuration.printerId
         name = configuration.name
@@ -889,6 +904,7 @@ private fun PrinterSettingsScreen(
         drawerPort = configuration.drawerPort
         drawerOnMillis = configuration.drawerOnMillis.toString()
         drawerOffMillis = configuration.drawerOffMillis.toString()
+        savedPrinterV212 = printerDraftV212()
     }
 
     fun refreshProfiles() {
@@ -926,6 +942,8 @@ private fun PrinterSettingsScreen(
     var showPrinterDetailsV199 by remember { mutableStateOf(false) }
     var usbChoicesV208 by remember { mutableStateOf<List<android.hardware.usb.UsbDevice>>(emptyList()) }
     var deletePrinterV208 by remember { mutableStateOf<String?>(null) }
+    val printerDirtyV212 = printerDraftV212() != savedPrinterV212 || profiles.none { it.printerId == selectedPrinterId }
+    val protectPrinterV212 = rememberDraftTransitionV212(printerDirtyV212)
     if (usbChoicesV208.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { usbChoicesV208 = emptyList() },
@@ -953,7 +971,7 @@ private fun PrinterSettingsScreen(
         AlertDialog(
             onDismissRequest = { deletePrinterV208 = null },
             title = { Text("プリンターを削除しますか？") },
-            text = { Text("${profiles.firstOrNull { it.printerId == targetId }?.name ?: targetId}\n削除後は文書の出力先が変更される場合があります。") },
+            text = { Text("${profiles.firstOrNull { it.printerId == targetId }?.name ?: targetId}\n削除後は文書の出力先が変更される場合があります。" + if (printerDirtyV212) "\n未保存の変更も破棄されます。" else "") },
             confirmButton = {
                 Button(onClick = {
                     deletePrinterV208 = null
@@ -977,14 +995,17 @@ private fun PrinterSettingsScreen(
         )
     }
     Column(Modifier.fillMaxSize()) {
-        AsHeader("SCR-660", "プリンター・ドロア設定", profile.displayName, onBack = onBack)
+        AsHeader("SCR-660", "プリンター・ドロア設定", profile.displayName, onBack = {
+            if (!testing) protectPrinterV212(onBack)
+        })
         Row(Modifier.weight(1f).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             AsPanel(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     Text("登録プリンター", fontWeight = FontWeight.Bold, color = AsNavy)
                     profiles.forEach { candidate ->
                         OutlinedButton(
-                            onClick = { loadProfile(candidate) },
+                            onClick = { if (candidate.printerId != selectedPrinterId) protectPrinterV212 { loadProfile(candidate); message = null } },
+                            enabled = !testing,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
@@ -999,15 +1020,18 @@ private fun PrinterSettingsScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {
-                                val draft = profileStore.createDraft()
-                                loadProfile(draft)
-                                message = "新しいプリンター設定を入力し、保存してください"
+                                protectPrinterV212 {
+                                    val draft = profileStore.createDraft()
+                                    loadProfile(draft)
+                                    message = "新しいプリンター設定を入力し、保存してください"
+                                }
                             },
+                            enabled = !testing,
                             modifier = Modifier.weight(1f),
                         ) { Text("プリンター追加") }
                         OutlinedButton(
                             onClick = { deletePrinterV208 = selectedPrinterId },
-                            enabled = profiles.size > 1 && profiles.any { it.printerId == selectedPrinterId },
+                            enabled = !testing && profiles.size > 1 && profiles.any { it.printerId == selectedPrinterId },
                             modifier = Modifier.weight(1f),
                         ) { Text("選択プリンター削除") }
                     }
@@ -1301,6 +1325,7 @@ private fun PrinterSettingsScreen(
                                 onFailure = { it.message ?: "保存に失敗しました" },
                             )
                         },
+                        enabled = !testing,
                         modifier = Modifier.weight(1f).height(54.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AsBlue),
                     ) { Text("保存", fontWeight = FontWeight.Bold) }

@@ -406,6 +406,13 @@ private fun ProductMasterScreen(
     var productQueryV205 by remember { mutableStateOf("") }
     var productEditRevisionV205 by remember { mutableIntStateOf(0) }
     var useInitialBarcodeV205 by remember(initialBarcode) { mutableStateOf(true) }
+    fun productDraftV212(): List<Any?> = listOf(
+        productId, name, kana, receiptShortName, barcode, price, tax, quantityMode,
+        departmentId, groupId, enabled, color, page, slot,
+    )
+    var savedProductV212 by remember { mutableStateOf<List<Any?>?>(null) }
+    val productDirtyV212 = savedProductV212 != null && productDraftV212() != savedProductV212
+    val protectProductV212 = rememberDraftTransitionV212(productDirtyV212)
     val visibleProductsV205 = products.filter { row ->
         productQueryV205.isBlank() || listOf(row.name, row.productId, row.barcode.orEmpty(), row.kana.orEmpty()).any { it.contains(productQueryV205.trim(), ignoreCase = true) }
     }
@@ -427,13 +434,16 @@ private fun ProductMasterScreen(
         slot = selected?.slotNo?.toString() ?: nextFreeSlot(products).toString()
         error = null
         showProductDetailsV199 = false
+        savedProductV212 = productDraftV212()
     }
 
-    MasterSplitScreen("SCR-600", "商品マスター", onBack, leftWeight = 0.44f, left = {
+    MasterSplitScreen("SCR-600", "商品マスター", { protectProductV212(onBack) }, leftWeight = 0.44f, left = {
         MasterListHeader("商品一覧 ${visibleProductsV205.size}件", onNew = {
-            useInitialBarcodeV205 = false
-            selected = null
-            productEditRevisionV205++
+            protectProductV212 {
+                useInitialBarcodeV205 = false
+                selected = null
+                productEditRevisionV205++
+            }
         })
         MasterField(productQueryV205, { productQueryV205 = it }, "商品名・コードで検索")
         LazyColumn(Modifier.fillMaxSize()) {
@@ -445,7 +455,7 @@ private fun ProductMasterScreen(
                     subtitle = "${row.basePrice}円 / ${row.baseTaxCategory.displayName} / ${row.quantityMode.displayName} / $dept / ${row.pageNo}P-${row.slotNo}",
                     selected = selected?.productId == row.productId,
                     disabled = !row.enabled,
-                    onClick = { selected = row },
+                    onClick = { if (selected?.productId != row.productId) protectProductV212 { selected = row } },
                 )
             }
         }
@@ -483,6 +493,7 @@ private fun ProductMasterScreen(
             }
             }
         }
+        if (productDirtyV212) Text("未保存の変更があります", color = Color(0xFFC62828))
         ErrorText(error)
         Spacer(Modifier.height(6.dp))
         SaveButton {

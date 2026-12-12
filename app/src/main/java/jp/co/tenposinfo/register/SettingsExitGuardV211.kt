@@ -39,3 +39,30 @@ internal class SettingsLaunchGateV211(private val intervalMillis: Long = 650L) {
         return true
     }
 }
+
+// Protect switching to another record as well as leaving the screen.
+// Pending callbacks exist only in memory; no PINs or draft values are persisted.
+@Composable
+internal fun rememberDraftTransitionV212(dirty: Boolean): (() -> Unit) -> Unit {
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    if (pending != null) {
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("未保存の変更があります") },
+            text = { Text("変更を保存せずに移動しますか？") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val action = pending
+                    pending = null
+                    action?.invoke()
+                }) { Text("保存せず移動") }
+            },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("編集を続ける") } },
+        )
+    }
+    return { action ->
+        if (pending == null) {
+            if (dirty) pending = action else action()
+        }
+    }
+}

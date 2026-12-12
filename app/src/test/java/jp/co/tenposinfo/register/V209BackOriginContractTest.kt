@@ -24,7 +24,7 @@ class V209BackOriginContractTest {
         val s = src("AdminSettingsActivity.kt")
         assertTrue(s.contains("rememberSaveableStateHolder()"))
         assertTrue(s.contains("menuStateV209.SaveableStateProvider(\"settings-home\")"))
-        assertTrue(s.contains("if (showPermissionsV150) showPermissionsV150 = false else onBack()"))
+        assertTrue(s.contains("if (showPermissionsV150) showPermissionsV150 = false else protectOperatorV212(onBack)"))
         assertTrue(src("ReceiptSettingsActivity.kt").contains("onBack = { if (showDetails) showDetails = false else closeBasicV211() }"))
     }
 }
