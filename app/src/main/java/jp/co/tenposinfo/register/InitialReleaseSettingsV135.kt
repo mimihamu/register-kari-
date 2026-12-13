@@ -456,9 +456,22 @@ private fun InitialReleaseSettingsAppV135(actor: String, onClose: () -> Unit) {
     val context = LocalContext.current
     val store = remember { InitialReleaseSettingsStoreV135(context.applicationContext) }
     var screen by remember { mutableStateOf(InitialReleaseScreenV135.STORE) }
+    val storeDraftV213 = remember(screen) { SettingsDraftV213(store.loadStore()) }
+    val salesDraftV213 = remember(screen) { SettingsDraftV213(store.loadSales()) }
+    val businessDraftV213 = remember(screen) { SettingsDraftV213(store.loadBusiness()) }
+    val deviceDraftV213 = remember(screen) { SettingsDraftV213(store.loadDevice()) }
+    val wizardDraftV213 = remember(screen) { SettingsDraftV213(store.loadSetupProgress()) }
+    val dirtyV213 = when (screen) {
+        InitialReleaseScreenV135.STORE -> storeDraftV213.dirty
+        InitialReleaseScreenV135.SALES -> salesDraftV213.dirty
+        InitialReleaseScreenV135.BUSINESS -> businessDraftV213.dirty
+        InitialReleaseScreenV135.DEVICE -> deviceDraftV213.dirty
+        InitialReleaseScreenV135.WIZARD -> wizardDraftV213.dirty
+    }
+    val protectTabV213 = rememberDraftTransitionV212(dirtyV213)
     Surface(Modifier.fillMaxSize(), color = IrBackground) {
         Column(Modifier.fillMaxSize()) {
-            RegisterTopBarV141(title = screen.label + "設定", onBack = onClose)
+            RegisterTopBarV141(title = screen.label + "設定", onBack = { protectTabV213(onClose) })
             Row(Modifier.weight(1f).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(
                     Modifier.width(168.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
@@ -468,13 +481,13 @@ private fun InitialReleaseSettingsAppV135(actor: String, onClose: () -> Unit) {
                         val selected = item == screen
                         if (selected) {
                             Button(
-                                onClick = { screen = item },
+                                onClick = { if (screen != item) protectTabV213 { screen = item } },
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = IrBlue),
                             ) { Text(item.label) }
                         } else {
                             OutlinedButton(
-                                onClick = { screen = item },
+                                onClick = { if (screen != item) protectTabV213 { screen = item } },
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                             ) { Text(item.label) }
                         }
@@ -486,11 +499,11 @@ private fun InitialReleaseSettingsAppV135(actor: String, onClose: () -> Unit) {
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                 ) {
                     when (screen) {
-                        InitialReleaseScreenV135.STORE -> StoreBasicScreenV135(store, actor)
-                        InitialReleaseScreenV135.SALES -> SalesOperationScreenV135(store, actor)
-                        InitialReleaseScreenV135.BUSINESS -> BusinessSettingsScreenV135(store, actor)
-                        InitialReleaseScreenV135.DEVICE -> DeviceSettingsScreenV135(store, actor)
-                        InitialReleaseScreenV135.WIZARD -> SetupWizardScreenV135(store, actor)
+                        InitialReleaseScreenV135.STORE -> StoreBasicScreenV135(store, actor, storeDraftV213)
+                        InitialReleaseScreenV135.SALES -> SalesOperationScreenV135(store, actor, salesDraftV213)
+                        InitialReleaseScreenV135.BUSINESS -> BusinessSettingsScreenV135(store, actor, businessDraftV213)
+                        InitialReleaseScreenV135.DEVICE -> DeviceSettingsScreenV135(store, actor, deviceDraftV213)
+                        InitialReleaseScreenV135.WIZARD -> SetupWizardScreenV135(store, actor, wizardDraftV213)
                     }
                 }
             }
@@ -499,8 +512,8 @@ private fun InitialReleaseSettingsAppV135(actor: String, onClose: () -> Unit) {
 }
 
 @Composable
-private fun StoreBasicScreenV135(store: InitialReleaseSettingsStoreV135, actor: String) {
-    var value by remember { mutableStateOf(store.loadStore()) }
+private fun StoreBasicScreenV135(store: InitialReleaseSettingsStoreV135, actor: String, draft: SettingsDraftV213<StoreBasicSettingsV135>) {
+    var value by draft.state
     var lockedStoreCodeV208 by remember { mutableStateOf(value.storeCode.isNotBlank()) }
     var message by remember { mutableStateOf<String?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
@@ -527,17 +540,17 @@ private fun StoreBasicScreenV135(store: InitialReleaseSettingsStoreV135, actor: 
         }
         }
         Spacer(Modifier.height(6.dp))
-        SaveRowV135(message) {
+        SaveRowV135(if (draft.dirty && (message == null || message.orEmpty().startsWith("保存しました"))) "未保存の変更があります" else message) {
             runCatching { store.saveStore(value, actor) }
-                .onSuccess { value = it; lockedStoreCodeV208 = it.storeCode.isNotBlank(); message = "保存しました" }
+                .onSuccess { draft.markSaved(it); lockedStoreCodeV208 = it.storeCode.isNotBlank(); message = "保存しました" }
                 .onFailure { message = it.message }
         }
     }
 }
 
 @Composable
-private fun SalesOperationScreenV135(store: InitialReleaseSettingsStoreV135, actor: String) {
-    var value by remember { mutableStateOf(store.loadSales()) }
+private fun SalesOperationScreenV135(store: InitialReleaseSettingsStoreV135, actor: String, draft: SettingsDraftV213<SalesOperationSettingsV135>) {
+    var value by draft.state
     var message by remember { mutableStateOf<String?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
@@ -564,17 +577,17 @@ private fun SalesOperationScreenV135(store: InitialReleaseSettingsStoreV135, act
         }
         }
         Spacer(Modifier.height(6.dp))
-        SaveRowV135(message) {
+        SaveRowV135(if (draft.dirty && (message == null || message.orEmpty().startsWith("保存しました"))) "未保存の変更があります" else message) {
             runCatching { store.saveSales(value, actor) }
-                .onSuccess { value = it; message = "保存しました" }
+                .onSuccess { draft.markSaved(it); message = "保存しました" }
                 .onFailure { message = it.message }
         }
     }
 }
 
 @Composable
-private fun BusinessSettingsScreenV135(store: InitialReleaseSettingsStoreV135, actor: String) {
-    var value by remember { mutableStateOf(store.loadBusiness()) }
+private fun BusinessSettingsScreenV135(store: InitialReleaseSettingsStoreV135, actor: String, draft: SettingsDraftV213<BusinessSettlementSettingsV135>) {
+    var value by draft.state
     var message by remember { mutableStateOf<String?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
@@ -601,18 +614,18 @@ private fun BusinessSettingsScreenV135(store: InitialReleaseSettingsStoreV135, a
         }
         }
         Spacer(Modifier.height(6.dp))
-        SaveRowV135(message) {
+        SaveRowV135(if (draft.dirty && (message == null || message.orEmpty().startsWith("保存しました"))) "未保存の変更があります" else message) {
             runCatching { store.saveBusiness(value, actor) }
-                .onSuccess { value = it; message = "保存しました" }
+                .onSuccess { draft.markSaved(it); message = "保存しました" }
                 .onFailure { message = it.message }
         }
     }
 }
 
 @Composable
-private fun DeviceSettingsScreenV135(store: InitialReleaseSettingsStoreV135, actor: String) {
+private fun DeviceSettingsScreenV135(store: InitialReleaseSettingsStoreV135, actor: String, draft: SettingsDraftV213<DeviceAppSettingsV135>) {
     val context = LocalContext.current
-    var value by remember { mutableStateOf(store.loadDevice()) }
+    var value by draft.state
     var message by remember { mutableStateOf<String?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(12.dp)) {
@@ -638,10 +651,10 @@ private fun DeviceSettingsScreenV135(store: InitialReleaseSettingsStoreV135, act
         ) { Text("容量・データ保全を確認") }
         }
         Spacer(Modifier.height(6.dp))
-        SaveRowV135(message) {
+        SaveRowV135(if (draft.dirty && (message == null || message.orEmpty().startsWith("保存しました"))) "未保存の変更があります" else message) {
             runCatching { store.saveDevice(value, actor) }
                 .onSuccess {
-                    value = it
+                    draft.markSaved(it)
                     (context as? android.app.Activity)?.window?.let { window -> DeviceAppRuntimeV135.applyWindowPolicy(window, it) }
                     message = "保存しました。販売画面の画面維持設定は次回表示から反映します"
                 }
@@ -651,9 +664,9 @@ private fun DeviceSettingsScreenV135(store: InitialReleaseSettingsStoreV135, act
 }
 
 @Composable
-private fun SetupWizardScreenV135(store: InitialReleaseSettingsStoreV135, actor: String) {
+private fun SetupWizardScreenV135(store: InitialReleaseSettingsStoreV135, actor: String, draft: SettingsDraftV213<InitialSetupProgressV135>) {
     val context = LocalContext.current
-    var progress by remember { mutableStateOf(store.loadSetupProgress()) }
+    var progress by draft.state
     var message by remember { mutableStateOf<String?>(null) }
     val basic = remember { store.loadStore() }
     val printerReady = remember {
@@ -689,13 +702,14 @@ private fun SetupWizardScreenV135(store: InitialReleaseSettingsStoreV135, actor:
             onClick = {
                 val completed = progress.copy(setupCompleted = true)
                 runCatching { store.saveSetupProgress(completed, actor) }
-                    .onSuccess { progress = it; message = "初期設定を完了しました。販売を開始できます" }
+                    .onSuccess { draft.markSaved(it); message = "初期設定を完了しました。販売を開始できます" }
                     .onFailure { message = it.message }
             },
             enabled = progress.practiceTransactionCompleted && progress.initialBackupCompleted,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = IrBlue),
         ) { Text(if (progress.setupCompleted) "設定完了済み" else "設定完了") }
+        if (draft.dirty) Text("未保存の変更があります", color = IrNavy)
         message?.let { Text(it, color = IrNavy, fontWeight = FontWeight.Bold) }
     }
 }

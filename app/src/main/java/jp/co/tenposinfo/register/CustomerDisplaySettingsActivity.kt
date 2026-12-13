@@ -81,6 +81,13 @@ private fun CustomerDisplaySettingsScreen(
     var showCancelled by remember { mutableStateOf(initial.presentation.showCancelledItems) }
     var showTax by remember { mutableStateOf(initial.presentation.showTaxSymbol) }
     var standbyMessage by remember { mutableStateOf(initial.presentation.standbyMessage) }
+    fun displayDraftV213(): List<Any?> = listOf(
+        enabled, portText, storeName, completeSecondsText, changeSecondsText, displayTheme,
+        showLogo, logoText, textScaleText, maxRowsText, rowSpacingText, showCancelled, showTax, standbyMessage,
+    )
+    var savedDisplayV213 by remember { mutableStateOf(displayDraftV213()) }
+    val displayDirtyV213 = displayDraftV213() != savedDisplayV213
+    val closeDisplayV213 = rememberUnsavedSettingsExitV211(displayDirtyV213, onClose)
     var showDisplayDetails by remember { mutableStateOf(false) }
     var showConnectionDetails by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -185,7 +192,7 @@ private fun CustomerDisplaySettingsScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        RegisterTopBarV141(title = "顧客表示設定", onBack = onClose)
+        RegisterTopBarV141(title = "顧客表示設定", onBack = closeDisplayV213)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -254,6 +261,7 @@ private fun CustomerDisplaySettingsScreen(
                                 buildConfig(true)?.let { config ->
                                     enabled = true
                                     store.save(config)
+                                    savedDisplayV213 = displayDraftV213()
                                     CustomerDisplayRuntime.applySettings(context, config)
                                     runtimeStatus = CustomerDisplayRuntime.status()
                                     advertiser.start(config)
@@ -439,6 +447,7 @@ private fun CustomerDisplaySettingsScreen(
         }
 
         }
+        if (displayDirtyV213) Text("未保存の変更があります", modifier = Modifier.padding(horizontal = 12.dp), color = Color(0xFFC62828))
         message?.let {
             Text(it, modifier = Modifier.padding(horizontal = 12.dp), color = if (it.startsWith("保存") || it.contains("コピー"))
                 Color(0xFF1B5E20) else Color(0xFFC62828), fontWeight = FontWeight.Bold)
@@ -447,6 +456,7 @@ private fun CustomerDisplaySettingsScreen(
             onClick = {
                 buildConfig(enabled)?.let { config ->
                     store.save(config)
+                    savedDisplayV213 = displayDraftV213()
                     CustomerDisplayRuntime.applySettings(context, config)
                     runtimeStatus = CustomerDisplayRuntime.status()
                     message = if (enabled) "保存しました" else "停止しました"

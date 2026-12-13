@@ -273,23 +273,29 @@ private fun DepartmentMasterScreen(
     var enabled by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(selected?.id) {
+    var resetRevisionV213 by remember { mutableIntStateOf(0) }
+    fun draftV213(): List<Any?> = listOf(code, name, order, enabled)
+    var savedDraftV213 by remember { mutableStateOf<List<Any?>?>(null) }
+    val dirtyV213 = savedDraftV213 != null && draftV213() != savedDraftV213
+    val protectV213 = rememberDraftTransitionV212(dirtyV213)
+    LaunchedEffect(selected?.id, resetRevisionV213) {
         code = selected?.code.orEmpty()
         name = selected?.name.orEmpty()
         order = selected?.displayOrder?.toString() ?: "10"
         enabled = selected?.enabled ?: true
         error = null
+        savedDraftV213 = draftV213()
     }
 
-    MasterSplitScreen("SCR-610", "部門マスター", onBack, left = {
-        MasterListHeader("部門一覧", onNew = { selected = null })
+    MasterSplitScreen("SCR-610", "部門マスター", { protectV213(onBack) }, left = {
+        MasterListHeader("部門一覧", onNew = { protectV213 { selected = null; resetRevisionV213++ } })
         LazyColumn(Modifier.fillMaxSize()) {
             items(rows, key = { it.id }) { row ->
                 MasterListRow(
                     title = "${row.code}  ${row.name}",
                     subtitle = "表示順 ${row.displayOrder} / ${if (row.enabled) "有効" else "停止"}",
                     selected = selected?.id == row.id,
-                    onClick = { selected = row },
+                    onClick = { if (selected?.id != row.id) protectV213 { selected = row } },
                 )
             }
         }
@@ -300,6 +306,7 @@ private fun DepartmentMasterScreen(
         MasterField(name, { name = it }, "部門名")
         MasterField(order, { order = it.filter(Char::isDigit).take(4) }, "表示順", KeyboardType.Number)
         EnabledCheck(enabled, { enabled = it })
+        if (dirtyV213) Text("未保存の変更があります", color = Color(0xFFC62828))
         ErrorText(error)
         Spacer(Modifier.weight(1f))
         SaveButton {
@@ -307,6 +314,7 @@ private fun DepartmentMasterScreen(
                 store.saveDepartment(selected?.id, code, name, enabled, order.toIntOrNull() ?: 0, actor)
                 onSaved()
                 selected = null
+                resetRevisionV213++
             }.exceptionOrNull()?.message
         }
     })
@@ -330,17 +338,23 @@ private fun GroupMasterScreen(
     var enabled by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(selected?.id) {
+    var resetRevisionV213 by remember { mutableIntStateOf(0) }
+    fun draftV213(): List<Any?> = listOf(code, name, departmentId, order, enabled)
+    var savedDraftV213 by remember { mutableStateOf<List<Any?>?>(null) }
+    val dirtyV213 = savedDraftV213 != null && draftV213() != savedDraftV213
+    val protectV213 = rememberDraftTransitionV212(dirtyV213)
+    LaunchedEffect(selected?.id, resetRevisionV213) {
         code = selected?.code.orEmpty()
         name = selected?.name.orEmpty()
         departmentId = selected?.departmentId ?: departments.firstOrNull()?.id
         order = selected?.displayOrder?.toString() ?: "10"
         enabled = selected?.enabled ?: true
         error = null
+        savedDraftV213 = draftV213()
     }
 
-    MasterSplitScreen("SCR-610", "グループマスター", onBack, left = {
-        MasterListHeader("グループ一覧", onNew = { selected = null })
+    MasterSplitScreen("SCR-610", "グループマスター", { protectV213(onBack) }, left = {
+        MasterListHeader("グループ一覧", onNew = { protectV213 { selected = null; resetRevisionV213++ } })
         LazyColumn(Modifier.fillMaxSize()) {
             items(rows, key = { it.id }) { row ->
                 val dept = departments.firstOrNull { it.id == row.departmentId }?.name ?: "部門未設定"
@@ -348,7 +362,7 @@ private fun GroupMasterScreen(
                     title = "${row.code}  ${row.name}",
                     subtitle = "$dept / 表示順 ${row.displayOrder} / ${if (row.enabled) "有効" else "停止"}",
                     selected = selected?.id == row.id,
-                    onClick = { selected = row },
+                    onClick = { if (selected?.id != row.id) protectV213 { selected = row } },
                 )
             }
         }
@@ -362,6 +376,7 @@ private fun GroupMasterScreen(
         }
         MasterField(order, { order = it.filter(Char::isDigit).take(4) }, "表示順", KeyboardType.Number)
         EnabledCheck(enabled, { enabled = it })
+        if (dirtyV213) Text("未保存の変更があります", color = Color(0xFFC62828))
         ErrorText(error)
         Spacer(Modifier.weight(1f))
         SaveButton {
@@ -369,6 +384,7 @@ private fun GroupMasterScreen(
                 store.saveGroup(selected?.id, code, name, departmentId, enabled, order.toIntOrNull() ?: 0, actor)
                 onSaved()
                 selected = null
+                resetRevisionV213++
             }.exceptionOrNull()?.message
         }
     })

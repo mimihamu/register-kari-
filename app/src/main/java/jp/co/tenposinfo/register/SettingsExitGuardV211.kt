@@ -66,3 +66,16 @@ internal fun rememberDraftTransitionV212(dirty: Boolean): (() -> Unit) -> Unit {
         }
     }
 }
+
+// Typed draft state for the five store/register setting tabs. No implicit writes.
+internal class SettingsDraftV213<T>(initial: T) {
+    val state = mutableStateOf(initial)
+    var value by state
+    private var saved by mutableStateOf(initial)
+    val dirty: Boolean get() = value != saved
+    fun markSaved(value: T) {
+        this.value = value
+        saved = value
+    }
+    fun discard() { value = saved }
+}
