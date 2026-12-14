@@ -397,6 +397,20 @@ class MenuRevisionEditorStore(context: Context) : AutoCloseable {
     }
 }
 
+private data class RevisionDraftV215(
+    val name: String, val price: String, val enabled: Boolean, val taxKey: String,
+    val color: String, val page: String, val slot: String,
+) {
+    companion object {
+        fun from(product: RevisionEditableProduct?) = RevisionDraftV215(
+            product?.name.orEmpty(), product?.unitPrice?.toString() ?: "0",
+            product?.enabled ?: true, product?.taxKey.orEmpty(),
+            product?.buttonColor ?: "BLUE", product?.pageNo?.toString() ?: "1",
+            product?.slotNo?.toString() ?: "1",
+        )
+    }
+}
+
 @Composable
 private fun MenuRevisionEditorApp(onClose: () -> Unit) {
     val context = LocalContext.current
@@ -418,6 +432,10 @@ private fun MenuRevisionEditorApp(onClose: () -> Unit) {
     // left almost no width for the product comparison pane.
     val threePanels = layout.windowClass == RegisterWindowClass.EXPANDED
     var showEditor by remember { mutableStateOf(false) }
+    val editorDraftV215 = remember(selectedRevisionId, selectedProductId) {
+        SettingsDraftV213(RevisionDraftV215.from(selectedRow?.revision))
+    }
+    val protectEditorV215 = rememberDraftTransitionV212(editorDraftV215.dirty)
 
     DisposableEffect(Unit) { onDispose { store.close() } }
     LaunchedEffect(selectedRevisionId) { selectedProductId = rows.firstOrNull()?.productId }
@@ -426,7 +444,10 @@ private fun MenuRevisionEditorApp(onClose: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             RegisterTopBarV141(
                 title = "メニュー改定",
-                onBack = onClose,
+                onBack = {
+                    if (!threePanels && showEditor) showEditor = false
+                    else protectEditorV215(onClose)
+                },
                 action = {
                     if (!threePanels) {
                         OutlinedButton(
@@ -461,7 +482,13 @@ private fun MenuRevisionEditorApp(onClose: () -> Unit) {
                                 Column(
                                     Modifier.fillMaxWidth()
                                         .background(if (selectedRevisionId == revision.id) MrSelected else Color.Transparent, RoundedCornerShape(6.dp))
-                                        .clickable { selectedRevisionId = revision.id; showEditor = false }
+                                        .clickable {
+                                            if (selectedRevisionId != revision.id) protectEditorV215 {
+                                                selectedRevisionId = revision.id
+                                                selectedProductId = null
+                                                showEditor = false
+                                            }
+                                        }
                                         .padding(10.dp),
                                 ) {
                                     Text(revision.name, fontWeight = FontWeight.Bold, color = MrNavy)
@@ -508,8 +535,12 @@ private fun MenuRevisionEditorApp(onClose: () -> Unit) {
                                             RoundedCornerShape(5.dp),
                                         )
                                         .clickable {
-                                            selectedProductId = row.productId
-                                            if (!threePanels) showEditor = true
+                                            if (selectedProductId == row.productId) {
+                                                if (!threePanels) showEditor = true
+                                            } else protectEditorV215 {
+                                                selectedProductId = row.productId
+                                                if (!threePanels) showEditor = true
+                                            }
                                         }
                                         .padding(9.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -539,6 +570,7 @@ private fun MenuRevisionEditorApp(onClose: () -> Unit) {
                     revision = selectedRevision,
                     row = selectedRow,
                     actor = actor,
+                    draft = editorDraftV215,
                     onChanged = { text ->
                         refresh++
                         message = text
@@ -557,30 +589,15 @@ private fun RevisionProductEditor(
     revision: MenuRevisionRecord?,
     row: RevisionComparisonRow?,
     actor: String,
+    draft: SettingsDraftV213<RevisionDraftV215>,
     onChanged: (String) -> Unit,
 ) {
     val product = row?.revision
     val editable = revision != null && store.isEditable(revision) && product != null
     val rules = remember { store.taxRules() }
-    var name by remember { mutableStateOf("") }
-    var price by remember { mutableStateOf("0") }
-    var enabled by remember { mutableStateOf(true) }
-    var taxKey by remember { mutableStateOf("") }
-    var color by remember { mutableStateOf("BLUE") }
-    var page by remember { mutableStateOf("1") }
-    var slot by remember { mutableStateOf("1") }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(product?.productId, product?.revisionId) {
-        name = product?.name.orEmpty()
-        price = product?.unitPrice?.toString() ?: "0"
-        enabled = product?.enabled ?: true
-        taxKey = product?.taxKey.orEmpty()
-        color = product?.buttonColor ?: "BLUE"
-        page = product?.pageNo?.toString() ?: "1"
-        slot = product?.slotNo?.toString() ?: "1"
-        error = null
-    }
+    val value = draft.value
+    var error by remember(product?.productId, product?.revisionId) { mutableStateOf<String?>(null) }
+    val protectResetV215 = rememberDraftTransitionV212(draft.dirty)
 
     Card(
         modifier,
@@ -599,35 +616,40 @@ private fun RevisionProductEditor(
                 Text("ライブ：${row.live.name} / ¥%,d / ${row.live.taxKey}".format(row.live.unitPrice), fontSize = 12.sp, color = Color.Gray)
             }
             Spacer(Modifier.height(8.dp))
-            MrField(name, { name = it.take(60) }, "商品名", editable)
-            MrField(price, { price = it.filter(Char::isDigit).take(8) }, "価格", editable, KeyboardType.Number)
+            MrField(value.name, { draft.value = draft.value.copy(name = it.take(60)) }, "商品名", editable)
+            MrField(value.price, { draft.value = draft.value.copy(price = it.filter(Char::isDigit).take(8)) }, "価格", editable, KeyboardType.Number)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(enabled, { enabled = it }, enabled = editable)
+                Checkbox(value.enabled, { draft.value = draft.value.copy(enabled = it) }, enabled = editable)
                 Text("有効")
             }
-            MrCycle("税区分", rules.firstOrNull { it.key == taxKey }?.let { "${it.label} ${it.ratePercent}%" } ?: taxKey, editable && rules.isNotEmpty()) {
-                val index = rules.indexOfFirst { it.key == taxKey }
-                if (rules.isNotEmpty()) taxKey = rules[(index + 1).mod(rules.size)].key
+            MrCycle("税区分", rules.firstOrNull { it.key == value.taxKey }?.let { "${it.label} ${it.ratePercent}%" } ?: value.taxKey, editable && rules.isNotEmpty()) {
+                val index = rules.indexOfFirst { it.key == value.taxKey }
+                if (rules.isNotEmpty()) draft.value = draft.value.copy(taxKey = rules[(index + 1).mod(rules.size)].key)
             }
-            MrCycle("ボタン色", color, editable) {
+            MrCycle("ボタン色", value.color, editable) {
                 val colors = BUTTON_COLORS.toList().sorted()
-                val index = colors.indexOf(color)
-                color = colors[(index + 1).mod(colors.size)]
+                val index = colors.indexOf(value.color)
+                draft.value = draft.value.copy(color = colors[(index + 1).mod(colors.size)])
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MrField(page, { page = it.filter(Char::isDigit).take(1) }, "ページ", editable, KeyboardType.Number, Modifier.weight(1f))
-                MrField(slot, { slot = it.filter(Char::isDigit).take(2) }, "位置", editable, KeyboardType.Number, Modifier.weight(1f))
+                MrField(value.page, { draft.value = draft.value.copy(page = it.filter(Char::isDigit).take(1)) }, "ページ", editable, KeyboardType.Number, Modifier.weight(1f))
+                MrField(value.slot, { draft.value = draft.value.copy(slot = it.filter(Char::isDigit).take(2)) }, "位置", editable, KeyboardType.Number, Modifier.weight(1f))
             }
+            if (draft.dirty) Text("未保存の変更があります", color = MrDanger)
             if (error != null) Text(error!!, color = MrDanger, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             if (editable) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = {
-                            error = runCatching {
-                                store.resetProductToLive(product.revisionId, product.productId, actor)
-                                onChanged("ライブ内容へ戻しました")
-                            }.exceptionOrNull()?.message
+                            protectResetV215 {
+                                error = runCatching {
+                                    store.resetProductToLive(product.revisionId, product.productId, actor)
+                                    val updated = store.comparison(product.revisionId).firstOrNull { it.productId == product.productId }?.revision
+                                    draft.markSaved(RevisionDraftV215.from(updated))
+                                    onChanged("ライブ内容へ戻しました")
+                                }.exceptionOrNull()?.message
+                            }
                         },
                         modifier = Modifier.weight(1f),
                     ) { Text("ライブへ戻す") }
@@ -636,16 +658,18 @@ private fun RevisionProductEditor(
                             error = runCatching {
                                 store.saveProduct(
                                     product.copy(
-                                        name = name,
-                                        enabled = enabled,
-                                        unitPrice = price.toLongOrNull() ?: 0,
-                                        taxKey = taxKey,
-                                        buttonColor = color,
-                                        pageNo = page.toIntOrNull() ?: 1,
-                                        slotNo = slot.toIntOrNull() ?: 1,
+                                        name = value.name,
+                                        enabled = value.enabled,
+                                        unitPrice = value.price.toLongOrNull() ?: 0,
+                                        taxKey = value.taxKey,
+                                        buttonColor = value.color,
+                                        pageNo = value.page.toIntOrNull() ?: 1,
+                                        slotNo = value.slot.toIntOrNull() ?: 1,
                                     ),
                                     actor,
                                 )
+                                val updated = store.comparison(product.revisionId).firstOrNull { it.productId == product.productId }?.revision
+                                draft.markSaved(RevisionDraftV215.from(updated))
                                 onChanged("改定商品を保存しました")
                             }.exceptionOrNull()?.message
                         },

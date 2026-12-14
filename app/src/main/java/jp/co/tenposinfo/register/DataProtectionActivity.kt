@@ -116,8 +116,9 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
 
     fun runTask(task: suspend () -> String) {
         if (busy) return
+        busy = true
         scope.launch {
-            busy = true
+            try {
             message = runCatching { task() }.getOrElse { "エラー: ${it.message}" }
             backups = withContext(Dispatchers.IO) { manager.listBackups() }
             metadataByFile = withContext(Dispatchers.IO) { metadataStore.readAll() }
@@ -126,7 +127,13 @@ private fun DataProtectionScreen(onClose: () -> Unit) {
             autoSettings = autoSettingsStore.load()
             pending = manager.pendingRestoreStatus()
             rollbackInventory = withContext(Dispatchers.IO) { RestoreRollbackSafetyV086.inventory(appContext) }
-            busy = false
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = "状態更新エラー: ${e.message}"
+            } finally {
+                busy = false
+            }
         }
     }
 

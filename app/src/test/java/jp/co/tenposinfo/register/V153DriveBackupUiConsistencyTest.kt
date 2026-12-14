@@ -12,7 +12,7 @@ class V153DriveBackupUiConsistencyTest {
 
     @Test fun backupHasPinnedNavigationAndClearlySeparatedAdvancedOperation() {
         val s = source("ExternalBackupSettingsActivity.kt")
-        assertTrue(s.contains("RegisterTopBarV141(title = \"外部自動バックアップ\", onBack = onClose)"))
+        assertTrue(s.contains("RegisterTopBarV141(title = \"外部自動バックアップ\", onBack = closeExternalV215)"))
         assertTrue(s.contains("var showAdvancedV153 by remember"))
         assertTrue(s.contains("if (showAdvancedV153) {"))
         assertTrue(s.contains("status.lastError"))

@@ -89,6 +89,18 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
     var failureNotifications by remember { mutableStateOf(initial.failureNotificationsEnabled) }
     var status by remember { mutableStateOf(statusStore.load()) }
     var message by remember { mutableStateOf<String?>(null) }
+    fun externalDraftV215(): List<Any?> = listOf(enabled, treeUriText, destinationLabel, unmeteredOnly, failureNotifications)
+    var savedExternalV215 by remember { mutableStateOf(externalDraftV215()) }
+    val externalDirtyV215 = externalDraftV215() != savedExternalV215
+    val closeExternalV215 = rememberUnsavedSettingsExitV211(externalDirtyV215, onClose)
+    fun markExternalSavedV215(saved: ExternalBackupSettings) {
+        enabled = saved.enabled
+        treeUriText = saved.treeUri
+        destinationLabel = saved.destinationLabel
+        unmeteredOnly = saved.unmeteredNetworkOnly
+        failureNotifications = saved.failureNotificationsEnabled
+        savedExternalV215 = externalDraftV215()
+    }
     var showAdvancedV153 by remember { mutableStateOf(false) }
     var permissionRevision by remember { mutableIntStateOf(0) }
     val notificationPermission = remember(permissionRevision) {
@@ -172,7 +184,7 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
 
     Surface(Modifier.fillMaxSize(), color = EbsBackground) {
         Column(Modifier.fillMaxSize()) {
-            RegisterTopBarV141(title = "外部自動バックアップ", onBack = onClose)
+            RegisterTopBarV141(title = "外部自動バックアップ", onBack = closeExternalV215)
 
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val compact = maxWidth < 980.dp
@@ -299,6 +311,7 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
                                         val draft = currentDraft(reportError = true) ?: return@Button
                                         val saved = store.save(draft)
                                         releasePreviousPermissionAfterSave(saved)
+                        markExternalSavedV215(saved)
                                         ExternalBackupScheduler.apply(appContext, replaceExisting = true)
                                         if (saved.enabled && saved.treeUri != null) {
                                             message = "設定を保存し、外部自動保存を要求しました。"
@@ -380,6 +393,7 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                if (externalDirtyV215) Text("未保存の変更があります", color = EbsRed)
                 message?.let {
                     Text(
                         it,
@@ -393,6 +407,7 @@ private fun ExternalBackupSettingsScreen(onClose: () -> Unit) {
                     onClick = {
                         val saved = currentDraft(reportError = true)?.let(store::save) ?: return@Button
                         releasePreviousPermissionAfterSave(saved)
+                                        markExternalSavedV215(saved)
                         ExternalBackupScheduler.apply(appContext, replaceExisting = true)
                         if (!saved.enabled) {
                             ExternalBackupFailureNotificationCoordinator.clear(appContext)

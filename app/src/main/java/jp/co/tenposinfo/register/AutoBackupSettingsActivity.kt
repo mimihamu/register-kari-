@@ -92,6 +92,13 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
     var monthlyRetentionText by remember { mutableStateOf(initial.monthlyRetentionMonths.toString()) }
     var retentionGenerationsText by remember { mutableStateOf(initial.retentionGenerations.toString()) }
     var failureNotificationsEnabled by remember { mutableStateOf(initial.failureNotificationsEnabled) }
+    fun backupDraftV215(): List<Any?> = listOf(
+        preferredHourText, preferredWeekday, zRetentionText, monthlyRetentionText,
+        retentionGenerationsText, failureNotificationsEnabled,
+    )
+    var savedBackupV215 by remember { mutableStateOf(backupDraftV215()) }
+    val backupDirtyV215 = backupDraftV215() != savedBackupV215
+    val closeBackupV215 = rememberUnsavedSettingsExitV211(backupDirtyV215, onClose)
     var message by remember { mutableStateOf<String?>(null) }
     var permissionRevision by remember { mutableIntStateOf(0) }
     val notificationPermission = remember(permissionRevision) {
@@ -151,7 +158,7 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
 
     Surface(Modifier.fillMaxSize(), color = AbsBackground) {
         Column(Modifier.fillMaxSize()) {
-            RegisterTopBarV141(title = "定期バックアップ", onBack = onClose)
+            RegisterTopBarV141(title = "定期バックアップ", onBack = closeBackupV215)
 
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val compact = maxWidth < 980.dp
@@ -260,6 +267,7 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                if (backupDirtyV215) Text("未保存の変更があります", color = AbsRed)
                 message?.let {
                     Text(
                         it,
@@ -273,6 +281,13 @@ private fun AutoBackupSettingsScreen(onClose: () -> Unit) {
                     onClick = {
                         val settings = draft(reportError = true) ?: return@Button
                         val saved = store.save(settings)
+                        preferredHourText = saved.preferredHour.toString()
+                        preferredWeekday = saved.preferredWeekday
+                        zRetentionText = saved.zRetentionBusinessDays.toString()
+                        monthlyRetentionText = saved.monthlyRetentionMonths.toString()
+                        retentionGenerationsText = saved.retentionGenerations.toString()
+                        failureNotificationsEnabled = saved.failureNotificationsEnabled
+                        savedBackupV215 = backupDraftV215()
                         val schedule = AutoBackupPeriodicScheduler.apply(appContext, replaceExisting = true)
                         val actor = OperatorSessionRegistry.current(appContext)?.name ?: "責任者"
                         AutoBackupAudit.record(

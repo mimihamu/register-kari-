@@ -88,12 +88,15 @@ private fun SyncSettingsApp(onClose: () -> Unit) {
     var folderName by remember { mutableStateOf(initial.folderName) }
     var message by remember { mutableStateOf<String?>(null) }
     var showSyncDetailsV199 by remember { mutableStateOf(false) }
+    var savedSyncV215 by remember { mutableStateOf(automatic to folderName) }
+    val syncDirtyV215 = (automatic to folderName) != savedSyncV215
+    val closeSyncV215 = rememberUnsavedSettingsExitV211(syncDirtyV215, onClose)
 
     DisposableEffect(Unit) { onDispose { store.close() } }
 
     Surface(Modifier.fillMaxSize(), color = SyBackground) {
         Column(Modifier.fillMaxSize()) {
-            SyHeader(onClose)
+            SyHeader(closeSyncV215)
             Column(Modifier.fillMaxSize().padding(18.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SySummary("ジャーナル", summary.journalCount, Modifier.weight(1f))
@@ -130,6 +133,10 @@ private fun SyncSettingsApp(onClose: () -> Unit) {
                                         context.applicationContext,
                                         DriveSyncFoundationSettings(automatic, folderName),
                                     )
+                                    val persisted = DriveSyncSettingsStore.load(context.applicationContext)
+                                    automatic = persisted.automaticStaging
+                                    folderName = persisted.folderName
+                                    savedSyncV215 = automatic to folderName
                                     DriveOutboxScheduler.ensurePeriodic(context.applicationContext)
                                     message = "同期設定を保存しました"
                                 },
@@ -155,6 +162,7 @@ private fun SyncSettingsApp(onClose: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth().height(50.dp),
                             ) { Text("未送信データを今すぐ送信") }
                             Text(directStatus.lastMessage, fontSize = 13.sp)
+                            if (syncDirtyV215) Text("未保存の変更があります", color = Color(0xFFC62828))
                             if (message != null) Text(message!!, color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold)
                             SimpleSettingsDetailsV199(showSyncDetailsV199) { showSyncDetailsV199 = !showSyncDetailsV199 }
                             if (showSyncDetailsV199) {
