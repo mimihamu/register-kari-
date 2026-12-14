@@ -659,15 +659,21 @@ private fun TaxMasterScreen(
     var validTo by remember { mutableStateOf(selected?.validTo.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(selected?.systemKey) {
+    fun taxDraftV214(): List<Any?> = listOf(label, enabled, validFrom, validTo)
+    var savedTaxV214 by remember { mutableStateOf(taxDraftV214()) }
+    val taxDirtyV214 = taxDraftV214() != savedTaxV214
+    val protectTaxV214 = rememberDraftTransitionV212(taxDirtyV214)
+    fun loadTaxV214() {
         label = selected?.label.orEmpty()
         enabled = selected?.enabled ?: true
         validFrom = selected?.validFrom.orEmpty()
         validTo = selected?.validTo.orEmpty()
         error = null
+        savedTaxV214 = taxDraftV214()
     }
+    LaunchedEffect(selected?.systemKey) { loadTaxV214() }
 
-    MasterSplitScreen("SCR-630A", "税区分マスター", onBack, left = {
+    MasterSplitScreen("SCR-630A", "税区分マスター", { protectTaxV214(onBack) }, left = {
         Text("税区分一覧", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = CmNavy)
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.fillMaxSize()) {
@@ -676,7 +682,7 @@ private fun TaxMasterScreen(
                     title = row.label,
                     subtitle = "${row.ratePercent}% / ${row.priceMode} / ${if (row.reduced) "軽減" else "標準"} / ${if (row.enabled) "有効" else "停止"}",
                     selected = selected?.systemKey == row.systemKey,
-                    onClick = { selected = row },
+                    onClick = { if (selected?.systemKey != row.systemKey) protectTaxV214 { selected = row } },
                 )
             }
         }
@@ -693,11 +699,14 @@ private fun TaxMasterScreen(
             MasterField(validTo, { validTo = it.take(10) }, "適用終了日 YYYY-MM-DD（任意）")
             EnabledCheck(enabled, { enabled = it })
             Text("税率・内外税方式は会計整合性のため、この版ではシステム5区分を固定して名称・有効期間のみ編集します。", color = Color.DarkGray, fontSize = 13.sp)
+            if (taxDirtyV214) Text("未保存の変更があります", color = Color(0xFFC62828))
             ErrorText(error)
             Spacer(Modifier.weight(1f))
             SaveButton {
                 error = runCatching {
                     store.saveTaxMaster(row.copy(label = label, enabled = enabled, validFrom = validFrom, validTo = validTo), actor)
+                    selected = store.listTaxMasters().firstOrNull { it.systemKey == row.systemKey }
+                    loadTaxV214()
                     onSaved()
                 }.exceptionOrNull()?.message
             }
@@ -728,7 +737,16 @@ private fun SalesProfileScreen(
     var overrideTax by remember { mutableStateOf<TaxCategory?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(selected?.id, refresh) {
+    var resetProfileV214 by remember { mutableIntStateOf(0) }
+    fun profileDraftV214(): List<Any?> = listOf(code, name, start, end, priority, enabled, isDefault)
+    fun overrideDraftV214(): List<Any?> = listOf(overridePrice, overrideTax)
+    var savedProfileV214 by remember { mutableStateOf<List<Any?>?>(null) }
+    var savedOverrideV214 by remember { mutableStateOf<List<Any?>?>(null) }
+    val profileDirtyV214 = savedProfileV214 != null && profileDraftV214() != savedProfileV214
+    val overrideDirtyV214 = savedOverrideV214 != null && overrideDraftV214() != savedOverrideV214
+    val protectProfileV214 = rememberDraftTransitionV212(profileDirtyV214 || overrideDirtyV214)
+    val protectOverrideV214 = rememberDraftTransitionV212(overrideDirtyV214)
+    fun loadProfileV214() {
         code = selected?.code.orEmpty()
         name = selected?.name.orEmpty()
         start = selected?.let { SalesProfileRecord.minuteText(it.startMinute) } ?: "00:00"
@@ -736,17 +754,26 @@ private fun SalesProfileScreen(
         priority = selected?.priority?.toString() ?: "0"
         enabled = selected?.enabled ?: true
         isDefault = selected?.isDefault ?: false
+        savedProfileV214 = profileDraftV214()
+    }
+    fun loadOverrideV214() {
         val currentOverride = selected?.let { profile -> store.listOverrides(profile.id).firstOrNull { it.productId == overrideProductId } }
         overridePrice = currentOverride?.unitPrice?.toString().orEmpty()
         overrideTax = currentOverride?.taxCategory
+        savedOverrideV214 = overrideDraftV214()
+    }
+    // Refreshing the lists after saving one pane must not reset the other pane.
+    LaunchedEffect(selected?.id, resetProfileV214) {
+        loadProfileV214()
+        loadOverrideV214()
         error = null
     }
 
     Column(Modifier.fillMaxSize()) {
-        CatalogHeader("SCR-631", "販売プロファイル", onBack)
+        CatalogHeader("SCR-631", "販売プロファイル", { protectProfileV214(onBack) })
         Row(Modifier.fillMaxSize().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CatalogPanel(Modifier.width(330.dp).fillMaxHeight()) {
-                MasterListHeader("プロファイル一覧", onNew = { selected = null })
+                MasterListHeader("プロファイル一覧", onNew = { protectProfileV214 { selected = null; resetProfileV214++ } })
                 LazyColumn(Modifier.weight(1f)) {
                     items(profiles, key = { it.id }) { row ->
                         MasterListRow(
@@ -754,7 +781,7 @@ private fun SalesProfileScreen(
                             subtitle = "${row.timeLabel} / 優先${row.priority} / ${if (row.isDefault) "既定" else "時間帯"}",
                             selected = selected?.id == row.id,
                             disabled = !row.enabled,
-                            onClick = { selected = row },
+                            onClick = { if (selected?.id != row.id) protectProfileV214 { selected = row } },
                         )
                     }
                 }
@@ -779,6 +806,7 @@ private fun SalesProfileScreen(
                     Text("既定プロファイル")
                 }
                 Text("開始＝終了は終日。日付をまたぐ時間帯（例 17:00～02:00）にも対応します。", color = Color.DarkGray, fontSize = 13.sp)
+                if (profileDirtyV214) Text("プロファイルに未保存の変更があります", color = Color(0xFFC62828))
                 ErrorText(error)
                 Spacer(Modifier.weight(1f))
                 SaveButton {
@@ -795,6 +823,7 @@ private fun SalesProfileScreen(
                             actor = actor,
                         )
                         selected = store.listProfiles().firstOrNull { it.id == id }
+                        loadProfileV214()
                         onSaved("販売プロファイルを保存しました")
                     }.exceptionOrNull()?.message
                 }
@@ -803,11 +832,15 @@ private fun SalesProfileScreen(
                 Text("商品別の価格・税区分", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = CmNavy)
                 Text("選択中プロファイルだけに適用する上書きです。空欄は商品の基準設定を使用します。", color = Color.DarkGray, fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
+                if (selected == null) {
+                    Text("先にプロファイルを保存してください", color = CmNavy)
+                } else {
                 CycleButton("商品", products.firstOrNull { it.productId == overrideProductId }?.name ?: "商品未登録") {
-                    overrideProductId = nextString(products.map { it.productId }, overrideProductId)
-                    val current = selected?.let { p -> store.listOverrides(p.id).firstOrNull { it.productId == overrideProductId } }
-                    overridePrice = current?.unitPrice?.toString().orEmpty()
-                    overrideTax = current?.taxCategory
+                    val next = nextString(products.map { it.productId }, overrideProductId)
+                    if (next != overrideProductId) protectOverrideV214 {
+                        overrideProductId = next
+                        loadOverrideV214()
+                    }
                 }
                 MasterField(overridePrice, { overridePrice = it.filter(Char::isDigit).take(8) }, "上書き価格（空欄＝基準）", KeyboardType.Number)
                 CycleButton("上書き税区分", overrideTax?.displayName ?: "基準税区分") {
@@ -821,6 +854,7 @@ private fun SalesProfileScreen(
                 if (product != null) {
                     ValueLine("基準", "${product.basePrice}円 / ${product.baseTaxCategory.displayName}")
                 }
+                if (overrideDirtyV214) Text("商品別設定に未保存の変更があります", color = Color(0xFFC62828))
                 Spacer(Modifier.weight(1f))
                 Button(
                     onClick = {
@@ -831,6 +865,7 @@ private fun SalesProfileScreen(
                         } else {
                             error = runCatching {
                                 store.saveOverride(profile.id, productId, overridePrice.toLongOrNull(), overrideTax, actor)
+                                loadOverrideV214()
                                 onSaved("商品別プロファイル設定を保存しました")
                             }.exceptionOrNull()?.message
                         }
@@ -838,6 +873,7 @@ private fun SalesProfileScreen(
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = CmBlue),
                 ) { Text("商品別設定を保存", fontWeight = FontWeight.Bold) }
+                }
             }
         }
     }
