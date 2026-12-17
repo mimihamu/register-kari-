@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,7 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
@@ -70,6 +69,7 @@ class BusinessStartActivityV030 : ComponentActivity() {
         super.onCreate(savedInstanceState)
         configureRegisterSystemBars(window)
         setContent {
+            RegisterSafeAreaV141 {
             MaterialTheme {
                 BusinessStartRouteV030(
                     onOpenOperations = {
@@ -78,6 +78,8 @@ class BusinessStartActivityV030 : ComponentActivity() {
                     },
                     onClose = { finish() },
                 )
+            }
+
             }
         }
     }
@@ -149,13 +151,17 @@ private fun BusinessStartScreenV030(
     var businessDate by remember(session?.businessDate) {
         mutableStateOf(session?.businessDate ?: LocalDate.now().toString())
     }
-    var openingCash by remember { mutableStateOf("") }
+    var openingCash by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var validationMessage by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         BusinessHeaderV030(metrics)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val compact = metrics.isCompact || maxWidth < 1_050.dp || maxHeight < 560.dp
+            // The IME changes available height. Do not dispose a focused field
+            // by switching composition branches when it opens or closes.
+            val compact = OpeningCashInputPolicyV197.useCompactLayout(
+                maxWidth.value, LocalConfiguration.current.fontScale,
+            )
             if (compact) {
                 Column(
                     Modifier
@@ -179,7 +185,7 @@ private fun BusinessStartScreenV030(
                         onStart = {
                             val date = runCatching { LocalDate.parse(businessDate) }.getOrNull()
                             if (date == null) {
-                                validationMessage = "営業日はYYYY-MM-DD形式で入力してください"
+                                validationMessage = "営業日を確認してください（例：${LocalDate.now()}）。今日の営業は［今日］を押してください。"
                             } else {
                                 validationMessage = null
                                 onStart(date, openingCash.toLongOrNull() ?: 0L)
@@ -199,6 +205,7 @@ private fun BusinessStartScreenV030(
                 ) {
                     BusinessControlPanelV030(
                         modifier = Modifier.weight(1.15f).fillMaxHeight(),
+                        scrollable = true,
                         session = session,
                         operatorName = operatorName,
                         businessDate = businessDate,
@@ -212,15 +219,15 @@ private fun BusinessStartScreenV030(
                         onStart = {
                             val date = runCatching { LocalDate.parse(businessDate) }.getOrNull()
                             if (date == null) {
-                                validationMessage = "営業日はYYYY-MM-DD形式で入力してください"
+                                validationMessage = "営業日を確認してください（例：${LocalDate.now()}）。今日の営業は［今日］を押してください。"
                             } else {
                                 validationMessage = null
                                 onStart(date, openingCash.toLongOrNull() ?: 0L)
                             }
                         },
                     )
-                    BusinessSummaryPanelV030(Modifier.weight(0.9f).fillMaxHeight(), summary)
-                    BusinessHistoryPanelV030(Modifier.weight(1.15f).fillMaxHeight(), history)
+                    BusinessSummaryPanelV030(Modifier.weight(0.9f).fillMaxHeight(), summary, scrollable = true)
+                    BusinessHistoryPanelV030(Modifier.weight(1.15f).fillMaxHeight(), history, scrollable = true)
                 }
             }
         }
@@ -239,36 +246,34 @@ private fun BusinessControlPanelV030(
     onBusinessDateChange: (String) -> Unit,
     onOpeningCashChange: (String) -> Unit,
     onStart: () -> Unit,
+    scrollable: Boolean = false,
 ) {
-    BusinessPanelV030(modifier) {
-        Text("現在の営業セッション", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BusinessNavyV030)
+    BusinessPanelV030(modifier, scrollable = scrollable) {
+        Text(if (session == null) "営業開始" else "営業中", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BusinessNavyV030)
         Spacer(Modifier.height(10.dp))
         if (session == null) {
             Text("営業開始前です", color = BusinessDangerV030, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = businessDate,
-                onValueChange = onBusinessDateChange,
-                label = { Text("営業日（YYYY-MM-DD）") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = businessDate,
+                    onValueChange = onBusinessDateChange,
+                    label = { Text("営業日（YYYY-MM-DD）") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(
+                    onClick = { onBusinessDateChange(LocalDate.now().toString()) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("今日") }
+            }
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            RegisterOpeningCashFieldV197(
                 value = openingCash,
                 onValueChange = onOpeningCashChange,
-                label = { Text("開始釣銭") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            Text(
-                "同じ営業日でも、前の営業セッションがZ精算済みなら新しい営業を開始できます。",
-                color = Color.DarkGray,
-            )
-            Spacer(Modifier.height(10.dp))
-            BusinessOperatorV030(operatorName)
+             BusinessOperatorV030(operatorName)
             Spacer(Modifier.height(14.dp))
             Button(
                 onClick = onStart,
@@ -304,8 +309,9 @@ private fun BusinessControlPanelV030(
 private fun BusinessSummaryPanelV030(
     modifier: Modifier,
     summary: DailyOperationsSummary,
+    scrollable: Boolean = false,
 ) {
-    BusinessPanelV030(modifier) {
+    BusinessPanelV030(modifier, scrollable = scrollable) {
         Text("直近セッション集計", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = BusinessNavyV030)
         Spacer(Modifier.height(10.dp))
         BusinessAmountRowV030("営業セッション", if (summary.businessSessionId > 0) "No.${summary.businessSessionId}" else "未開始")
@@ -323,8 +329,9 @@ private fun BusinessSummaryPanelV030(
 private fun BusinessHistoryPanelV030(
     modifier: Modifier,
     history: List<BusinessSessionRecord>,
+    scrollable: Boolean = false,
 ) {
-    BusinessPanelV030(modifier) {
+    BusinessPanelV030(modifier, scrollable = scrollable) {
         Text("営業セッション履歴", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = BusinessNavyV030)
         Spacer(Modifier.height(8.dp))
         if (history.isEmpty()) {
@@ -355,6 +362,7 @@ private fun BusinessHistoryPanelV030(
 @Composable
 private fun BusinessPanelV030(
     modifier: Modifier,
+    scrollable: Boolean = false,
     content: @Composable Column.() -> Unit,
 ) {
     val metrics = rememberRegisterResponsiveMetrics()
@@ -365,7 +373,9 @@ private fun BusinessPanelV030(
         shape = RoundedCornerShape(10.dp),
     ) {
         Column(
-            Modifier.fillMaxSize().padding(metrics.cardPaddingDp.dp),
+            Modifier.fillMaxSize()
+                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(metrics.cardPaddingDp.dp),
             content = content,
         )
     }
@@ -403,20 +413,7 @@ private fun BusinessAmountRowV030(label: String, value: String, emphasized: Bool
 
 @Composable
 private fun BusinessHeaderV030(metrics: RegisterResponsiveMetrics) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(metrics.headerHeightDp.dp)
-            .background(BusinessNavyV030)
-            .padding(horizontal = metrics.screenPaddingDp.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("つぐレジ", color = Color.White, fontSize = if (metrics.isCompact) 19.sp else 23.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(if (metrics.isCompact) 12.dp else 24.dp))
-        Text("SCR-490  営業開始・状態", color = Color.White, fontSize = if (metrics.isCompact) 17.sp else 21.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.weight(1f))
-        if (!metrics.isCompact) Text("オフライン管理", color = Color.White, fontSize = 14.sp)
-    }
+    RegisterTopBarV141("営業開始・状態")
 }
 
 @Composable
@@ -429,7 +426,7 @@ private fun BusinessBottomBarV030(
         Modifier
             .fillMaxWidth()
             .height(metrics.bottomBarHeightDp.dp)
-            .background(Color.White)
+            .background(RegisterSecondaryActionBarColorV159)
             .padding(horizontal = metrics.screenPaddingDp.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(metrics.panelGapDp.dp),
         verticalAlignment = Alignment.CenterVertically,

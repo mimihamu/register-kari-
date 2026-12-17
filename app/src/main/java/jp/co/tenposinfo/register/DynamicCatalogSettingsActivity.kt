@@ -68,8 +68,11 @@ class DynamicCatalogSettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         configureRegisterSystemBars(window)
         setContent {
+            RegisterSafeAreaV141 {
             MaterialTheme {
                 DynamicCatalogSettingsApp(onClose = { finish() })
+            }
+        
             }
         }
     }
@@ -96,6 +99,10 @@ private fun DynamicCatalogSettingsApp(onClose: () -> Unit) {
     }
 }
 var screen by remember { mutableStateOf(initialScreen) }
+    fun returnToCatalogOriginV209() {
+        if (initialScreen != DynamicCatalogScreen.MENU || screen == DynamicCatalogScreen.MENU) onClose()
+        else screen = DynamicCatalogScreen.MENU
+    }
     var refresh by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -120,21 +127,21 @@ var screen by remember { mutableStateOf(initialScreen) }
                 refresh = refresh,
                 actor = actor,
                 onChanged = { refresh++; message = it },
-                onBack = { screen = DynamicCatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
             DynamicCatalogScreen.ASSIGNMENTS -> ProductTaxAssignmentScreen(
                 store = store,
                 refresh = refresh,
                 actor = actor,
                 onChanged = { refresh++; message = it },
-                onBack = { screen = DynamicCatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
             DynamicCatalogScreen.REVISIONS -> MenuRevisionScreen(
                 store = store,
                 refresh = refresh,
                 actor = actor,
                 onChanged = { refresh++; message = it },
-                onBack = { screen = DynamicCatalogScreen.MENU },
+                onBack = ::returnToCatalogOriginV209,
             )
         }
     }
@@ -224,7 +231,12 @@ private fun DynamicTaxRuleScreen(
     var validTo by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(selected?.key) {
+    var resetTaxV214 by remember { mutableIntStateOf(0) }
+    fun ruleDraftV214(): List<Any?> = listOf(key, label, rate, mode, reduced, enabled, symbol, validFrom, validTo)
+    var savedRuleV214 by remember { mutableStateOf<List<Any?>?>(null) }
+    val ruleDirtyV214 = savedRuleV214 != null && ruleDraftV214() != savedRuleV214
+    val protectRuleV214 = rememberDraftTransitionV212(ruleDirtyV214)
+    LaunchedEffect(selected?.key, resetTaxV214) {
         key = selected?.key.orEmpty()
         label = selected?.label.orEmpty()
         rate = selected?.ratePercent?.toString() ?: "10"
@@ -235,13 +247,14 @@ private fun DynamicTaxRuleScreen(
         validFrom = selected?.validFrom.orEmpty()
         validTo = selected?.validTo.orEmpty()
         error = null
+        savedRuleV214 = ruleDraftV214()
     }
 
-    DcSplit("SCR-271", "任意税率マスター", onBack, left = {
+    DcSplit("SCR-271", "任意税率マスター", { protectRuleV214(onBack) }, left = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("税区分一覧", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = DcNavy)
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = { selected = null }) { Text("新規") }
+            OutlinedButton(onClick = { protectRuleV214 { selected = null; resetTaxV214++ } }) { Text("新規") }
         }
         Spacer(Modifier.height(10.dp))
         LazyColumn(Modifier.fillMaxSize()) {
@@ -251,7 +264,7 @@ private fun DynamicTaxRuleScreen(
                     title = "${row.label}  ${row.ratePercent}%",
                     subtitle = "${row.key} / ${modeLabel(row.mode)} / ${row.symbol} / $status",
                     selected = selected?.key == row.key,
-                    onClick = { selected = row },
+                    onClick = { if (selected?.key != row.key) protectRuleV214 { selected = row } },
                 )
             }
         }
@@ -279,17 +292,21 @@ private fun DynamicTaxRuleScreen(
             DcField(validTo, { validTo = it.take(10) }, "適用終了日", true, KeyboardType.Text, Modifier.weight(1f))
         }
         Text("日付はyyyy-MM-dd。空欄は制限なし。", color = Color.Gray, fontSize = 12.sp)
+        if (ruleDirtyV214) Text("未保存の変更があります", color = DcDanger)
         DcError(error)
         Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (selected != null && TaxCategory.entries.none { it.name == selected?.key }) {
                 OutlinedButton(
                     onClick = {
-                        error = runCatching {
-                            store.deleteTaxRule(selected!!.key, actor)
-                            selected = null
-                            onChanged("税区分を削除しました")
-                        }.exceptionOrNull()?.message
+                        protectRuleV214 {
+                            error = runCatching {
+                                store.deleteTaxRule(selected!!.key, actor)
+                                selected = null
+                                resetTaxV214++
+                                onChanged("税区分を削除しました")
+                            }.exceptionOrNull()?.message
+                        }
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = DcDanger),
@@ -314,6 +331,7 @@ private fun DynamicTaxRuleScreen(
                             actor = actor,
                         )
                         selected = null
+                        resetTaxV214++
                         onChanged("税区分マスターを保存しました")
                     }.exceptionOrNull()?.message
                 },
@@ -338,12 +356,14 @@ private fun ProductTaxAssignmentScreen(
     var selectedRule by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    val assignmentDirtyV214 = selected != null && selectedRule != selected?.taxKey
+    val protectAssignmentV214 = rememberDraftTransitionV212(assignmentDirtyV214)
     LaunchedEffect(selected?.productId) {
         selectedRule = selected?.taxKey ?: rules.firstOrNull()?.key
         error = null
     }
 
-    DcSplit("SCR-272", "商品への税区分割当", onBack, left = {
+    DcSplit("SCR-272", "商品への税区分割当", { protectAssignmentV214(onBack) }, left = {
         Text("商品一覧", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = DcNavy)
         Spacer(Modifier.height(10.dp))
         LazyColumn(Modifier.fillMaxSize()) {
@@ -352,7 +372,7 @@ private fun ProductTaxAssignmentScreen(
                     title = "${row.productId}  ${row.productName}",
                     subtitle = "${row.taxLabel}（${row.taxKey}）",
                     selected = selected?.productId == row.productId,
-                    onClick = { selected = row },
+                    onClick = { if (selected?.productId != row.productId) protectAssignmentV214 { selected = row } },
                 )
             }
         }
@@ -368,9 +388,12 @@ private fun ProductTaxAssignmentScreen(
                 "適用税区分",
                 rules.firstOrNull { it.key == selectedRule }?.let { "${it.label} ${it.ratePercent}% ${modeLabel(it.mode)}" } ?: "未選択",
             ) {
-                val index = rules.indexOfFirst { it.key == selectedRule }
-                selectedRule = rules[(index + 1).mod(rules.size.coerceAtLeast(1))].key
+                if (rules.isNotEmpty()) {
+                    val index = rules.indexOfFirst { it.key == selectedRule }
+                    selectedRule = rules[(index + 1).mod(rules.size)].key
+                }
             }
+            if (assignmentDirtyV214) Text("未保存の変更があります", color = DcDanger)
             DcError(error)
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -411,11 +434,15 @@ private fun MenuRevisionScreen(
 ) {
     val revisions = remember(refresh) { store.listMenuRevisions() }
     var name by remember { mutableStateOf("") }
-    var effectiveDate by remember { mutableStateOf(LocalDate.now().plusDays(1).toString()) }
+    val defaultRevisionDateV214 = remember { LocalDate.now().plusDays(1).toString() }
+    var effectiveDate by remember { mutableStateOf(defaultRevisionDateV214) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    var savedRevisionDateV214 by remember { mutableStateOf(defaultRevisionDateV214) }
+    val revisionDirtyV214 = name.isNotBlank() || effectiveDate != savedRevisionDateV214
+    val closeRevisionV214 = rememberUnsavedSettingsExitV211(revisionDirtyV214, onBack)
     Column(Modifier.fillMaxSize()) {
-        DcHeader("SCR-273", "メニュー改定予約", onBack)
+        DcHeader("SCR-273", "メニュー改定予約", closeRevisionV214)
         Row(Modifier.fillMaxSize().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Card(
                 modifier = Modifier.width(400.dp).fillMaxHeight(),
@@ -430,6 +457,7 @@ private fun MenuRevisionScreen(
                     Text("保存時点の商品名・価格・税区分・有効状態・ボタン配置を丸ごと保存します。", color = Color.Gray, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                     Text("予約後にライブマスターを変更しても、予約済み改定の内容は変わりません。", color = Color.Gray, fontSize = 13.sp)
+                    if (revisionDirtyV214) Text("未保存の変更があります", color = DcDanger)
                     DcError(error)
                     Spacer(Modifier.weight(1f))
                     Button(
@@ -437,6 +465,7 @@ private fun MenuRevisionScreen(
                             error = runCatching {
                                 store.scheduleCurrentMenu(name, effectiveDate, actor)
                                 name = ""
+                                savedRevisionDateV214 = effectiveDate
                                 onChanged("メニュー改定を予約しました")
                             }.exceptionOrNull()?.message
                         },
@@ -510,20 +539,7 @@ private fun formatEpoch(value: Long): String = SimpleDateFormat("yyyy/MM/dd HH:m
 
 @Composable
 private fun DcHeader(screenId: String, title: String, onBack: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(62.dp).background(DcNavy).padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("つぐレジ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 23.sp)
-        Spacer(Modifier.width(22.dp))
-        Text("$screenId  $title", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 21.sp)
-        Spacer(Modifier.weight(1f))
-        OutlinedButton(
-            onClick = onBack,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-            border = BorderStroke(1.dp, Color.White),
-        ) { Text("戻る") }
-    }
+    RegisterTopBarV141(title = title, onBack = onBack)
 }
 
 @Composable

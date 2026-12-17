@@ -37,6 +37,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,8 +77,11 @@ class SettlementActivityV030 : ComponentActivity() {
             SettlementReportType.valueOf(intent.getStringExtra(EXTRA_REPORT_TYPE).orEmpty())
         }.getOrDefault(SettlementReportType.X_INSPECTION)
         setContent {
+            RegisterSafeAreaV141 {
             MaterialTheme {
                 SettlementRouteV030(reportType = reportType, onClose = { finish() })
+            }
+        
             }
         }
     }
@@ -172,6 +176,7 @@ private fun SettlementScreenV030(
     val context = LocalContext.current
     val metrics = rememberRegisterResponsiveMetrics()
     val isZ = reportType == SettlementReportType.Z_SETTLEMENT
+    val pinFreeManagerApproved = ManagerApprovalV145.canUseCurrentManagerSession(context)
     val rep001Totals = SettlementReportingRuntimeV135.currentTotals(summary.businessSessionId)
     val taxBreakdown = SettlementTaxBreakdownRuntimeV135.current(summary.businessSessionId)
     var actualCash by remember { mutableStateOf("") }
@@ -180,6 +185,7 @@ private fun SettlementScreenV030(
     var backupFailureAcknowledged by remember { mutableStateOf(false) }
     var showConfirmation by remember { mutableStateOf(false) }
     var pdfMessage by remember { mutableStateOf<String?>(null) }
+    var rightPanelV152 by remember { mutableStateOf(0) }
     val latestRecord = history.firstOrNull()
     val pdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(SettlementPdfExportPolicyV135.MIME_TYPE),
@@ -215,7 +221,8 @@ private fun SettlementScreenV030(
     }
 
     if (showConfirmation && previewActual != null && variance != null) {
-        AlertDialog(
+        RegisterModalV154(
+            destructive = true,
             onDismissRequest = { showConfirmation = false },
             title = { Text("Z精算して営業を終了しますか？", fontWeight = FontWeight.Bold) },
             text = {
@@ -229,23 +236,25 @@ private fun SettlementScreenV030(
                 }
             },
             confirmButton = {
-                Button(
+                RegisterModalConfirmV154(
+                    label = "Z精算して営業終了",
+                    destructive = true,
                     onClick = {
                         showConfirmation = false
                         onExecute(actual, managerPin, pendingAcknowledged, backupFailureAcknowledged)
                     },
-                    enabled = managerPin.isNotBlank() && preflight.mayProceed,
-                    colors = ButtonDefaults.buttonColors(containerColor = SettlementDangerV030),
-                ) { Text("Z精算して営業終了") }
+                    enabled = (pinFreeManagerApproved || managerPin.isNotBlank()) && preflight.mayProceed,
+                )
             },
-            dismissButton = { OutlinedButton(onClick = { showConfirmation = false }) { Text("戻る") } },
+            dismissButton = { RegisterModalCancelV154(onClick = { showConfirmation = false }) },
         )
     }
 
     Column(Modifier.fillMaxSize()) {
-        SettlementHeaderV030(metrics, reportType)
+        SettlementHeaderV030(metrics, reportType, onClose)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val compact = metrics.isCompact || maxWidth < 1_080.dp || maxHeight < 560.dp
+            val compact = maxWidth < 700.dp
+            val twoPane = maxWidth < 1_080.dp
             if (compact) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(metrics.screenPaddingDp.dp),
@@ -253,7 +262,7 @@ private fun SettlementScreenV030(
                 ) {
                     SettlementInputPanelV030(
                         Modifier.fillMaxWidth(), reportType, session, summary, operatorName,
-                        actualCash, managerPin, pendingAcknowledged, backupFailureAcknowledged,
+                        actualCash, managerPin, pinFreeManagerApproved, pendingAcknowledged, backupFailureAcknowledged,
                         preflight, message,
                         { actualCash = it.filter(Char::isDigit).take(12) },
                         { managerPin = it.filter(Char::isDigit).take(8) },
@@ -266,6 +275,54 @@ private fun SettlementScreenV030(
                     )
                     SettlementHistoryPanelV030(Modifier.fillMaxWidth().heightIn(min = 180.dp), history, pdfMessage)
                 }
+            } else if (twoPane) {
+                Row(
+                    Modifier.fillMaxSize().padding(metrics.screenPaddingDp.dp),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.panelGapDp.dp),
+                ) {
+                    SettlementInputPanelV030(
+                        Modifier.weight(1f).fillMaxHeight(), reportType, session, summary, operatorName,
+                        actualCash, managerPin, pinFreeManagerApproved, pendingAcknowledged, backupFailureAcknowledged,
+                        preflight, message,
+                        { actualCash = it.filter(Char::isDigit).take(12) },
+                        { managerPin = it.filter(Char::isDigit).take(8) },
+                        { pendingAcknowledged = it },
+                        { backupFailureAcknowledged = it },
+                        { if (isZ) { if (preflight.mayProceed) showConfirmation = true } else onExecute(actual, "", false, false) },
+                        scrollPanel = true,
+                    )
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { rightPanelV152 = 0 },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                border = BorderStroke(if (rightPanelV152 == 0) 2.dp else 1.dp, if (rightPanelV152 == 0) SettlementDangerV030 else SettlementBorderV030),
+                            ) {
+                                Text("プレビュー")
+                            }
+                            OutlinedButton(
+                                onClick = { rightPanelV152 = 1 },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                border = BorderStroke(if (rightPanelV152 == 1) 2.dp else 1.dp, if (rightPanelV152 == 1) SettlementDangerV030 else SettlementBorderV030),
+                            ) {
+                                Text("保存履歴")
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        if (rightPanelV152 == 0) {
+                            SettlementPreviewPanelV030(
+                                Modifier.weight(1f).fillMaxWidth(),
+                                summary, rep001Totals, taxBreakdown, previewActual, variance, preflight, isZ,
+                                scrollPanel = true,
+                            )
+                        } else {
+                            SettlementHistoryPanelV030(Modifier.weight(1f).fillMaxWidth(), history, pdfMessage)
+                        }
+                    }
+                }
             } else {
                 Row(
                     Modifier.fillMaxSize().padding(metrics.screenPaddingDp.dp),
@@ -273,7 +330,7 @@ private fun SettlementScreenV030(
                 ) {
                     SettlementInputPanelV030(
                         Modifier.weight(1.15f).fillMaxHeight(), reportType, session, summary, operatorName,
-                        actualCash, managerPin, pendingAcknowledged, backupFailureAcknowledged,
+                        actualCash, managerPin, pinFreeManagerApproved, pendingAcknowledged, backupFailureAcknowledged,
                         preflight, message,
                         { actualCash = it.filter(Char::isDigit).take(12) },
                         { managerPin = it.filter(Char::isDigit).take(8) },
@@ -310,6 +367,7 @@ private fun SettlementInputPanelV030(
     operatorName: String,
     actualCash: String,
     managerPin: String,
+    pinFreeManagerApproved: Boolean,
     pendingAcknowledged: Boolean,
     backupFailureAcknowledged: Boolean,
     preflight: ZSettlementPreflightResult,
@@ -319,10 +377,12 @@ private fun SettlementInputPanelV030(
     onPendingAcknowledgedChanged: (Boolean) -> Unit,
     onBackupFailureAcknowledgedChanged: (Boolean) -> Unit,
     onExecute: () -> Unit,
+    scrollPanel: Boolean = false,
 ) {
     val isZ = reportType == SettlementReportType.Z_SETTLEMENT
     val actualCashMaySubmit = SettlementActualCashSafetyV105.maySubmit(reportType, actualCash.toLongOrNull())
-    SettlementPanelV030(modifier) {
+    var showAllPreflightV207 by remember { mutableStateOf(false) }
+    SettlementPanelV030(modifier, scrollable = scrollPanel) {
         Text(
             if (isZ) "Z精算・営業終了" else "X点検",
             fontSize = 22.sp,
@@ -343,7 +403,7 @@ private fun SettlementInputPanelV030(
             supportingText = {
                 Text(
                     if (isZ) SettlementActualCashSafetyV105.Z_REQUIRED_MESSAGE
-                    else "X点検では未入力の場合、理論現金を実在高として使用します。",
+                    else "未入力ならレジの計算上の現金残高で点検します。",
                 )
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -361,17 +421,24 @@ private fun SettlementInputPanelV030(
         }
         if (isZ) {
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = managerPin,
-                onValueChange = onManagerPinChanged,
-                label = { Text("責任者PIN") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (pinFreeManagerApproved) {
+                Text("責任者承認済み（PIN不要）", color = SettlementGreenV030, fontWeight = FontWeight.Bold)
+            } else {
+                OutlinedTextField(
+                    value = managerPin,
+                    onValueChange = onManagerPinChanged,
+                    label = { Text("責任者PIN") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Text("精算前確認（REP-003）", fontWeight = FontWeight.Bold, color = SettlementNavyV030)
-            preflight.items.forEach { item ->
+            if (preflight.items.none { it.active }) {
+                Text("確認事項なし", color = SettlementGreenV030, fontWeight = FontWeight.Bold)
+            }
+            preflight.items.filter { it.active || showAllPreflightV207 }.forEach { item ->
                 Text(
                     "${item.category.displayName}: ${item.statusText}（${item.continuation.displayName}）",
                     color = if (item.active) SettlementDangerV030 else SettlementGreenV030,
@@ -395,6 +462,11 @@ private fun SettlementInputPanelV030(
                     }
                 }
             }
+            if (preflight.items.any { !it.active }) {
+                TextButton(onClick = { showAllPreflightV207 = !showAllPreflightV207 }) {
+                    Text(if (showAllPreflightV207) "詳細を閉じる" else "すべての確認項目")
+                }
+            }
             preflight.message?.let { Text(it, color = SettlementDangerV030, fontWeight = FontWeight.Bold) }
         }
         Spacer(Modifier.height(12.dp))
@@ -404,7 +476,14 @@ private fun SettlementInputPanelV030(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = if (isZ) SettlementDangerV030 else SettlementBlueV030),
         ) {
-            Text(if (isZ) "Z精算の確認へ" else "X点検を実行", fontWeight = FontWeight.Bold)
+            Text(when {
+                session == null -> "営業開始が必要です"
+                !actualCashMaySubmit -> "現金実査額を入力してください"
+                isZ && summary.settled -> "精算済み"
+                isZ && !preflight.mayProceed -> "精算前の確認が必要です"
+                isZ -> "Z精算の確認へ"
+                else -> "X点検を実行"
+            }, fontWeight = FontWeight.Bold, maxLines = 2)
         }
         if (message != null) {
             Spacer(Modifier.height(8.dp))
@@ -427,11 +506,12 @@ private fun SettlementPreviewPanelV030(
     variance: Long?,
     preflight: ZSettlementPreflightResult,
     isZ: Boolean,
+    scrollPanel: Boolean = false,
 ) {
     val netTax = taxBreakdown.sumOf { it.taxAmountYen }
     val cashSales = summary.paymentTotals.firstOrNull { it.method == PaymentMethod.CASH.name }?.amount ?: 0L
     val nonCashSales = summary.paymentTotals.filterNot { it.method == PaymentMethod.CASH.name }.sumOf { it.amount }
-    SettlementPanelV030(modifier) {
+    SettlementPanelV030(modifier, scrollable = scrollPanel) {
         Text("プレビュー", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = SettlementNavyV030)
         Spacer(Modifier.height(10.dp))
         SettlementAmountV030("営業セッション", if (summary.businessSessionId > 0) "No.${summary.businessSessionId}" else "未開始")
@@ -523,6 +603,7 @@ private fun SettlementHistoryPanelV030(
 @Composable
 private fun SettlementPanelV030(
     modifier: Modifier,
+    scrollable: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val metrics = rememberRegisterResponsiveMetrics()
@@ -532,7 +613,11 @@ private fun SettlementPanelV030(
         border = BorderStroke(1.dp, SettlementBorderV030),
         shape = RoundedCornerShape(10.dp),
     ) {
-        Column(Modifier.fillMaxSize().padding(metrics.cardPaddingDp.dp), content = content)
+        Column(
+            Modifier.fillMaxSize().padding(metrics.cardPaddingDp.dp)
+                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+            content = content,
+        )
     }
 }
 
@@ -558,19 +643,12 @@ private fun SettlementAmountV030(label: String, value: String, emphasized: Boole
 private fun SettlementHeaderV030(
     metrics: RegisterResponsiveMetrics,
     reportType: SettlementReportType,
+    onClose: () -> Unit,
 ) {
-    val title = if (reportType == SettlementReportType.Z_SETTLEMENT) "SCR-500-Z  Z精算・営業終了" else "SCR-500-X  X点検"
-    Row(
-        Modifier.fillMaxWidth().height(metrics.headerHeightDp.dp).background(SettlementNavyV030)
-            .padding(horizontal = metrics.screenPaddingDp.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("つぐレジ", color = Color.White, fontSize = if (metrics.isCompact) 19.sp else 23.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(if (metrics.isCompact) 12.dp else 24.dp))
-        Text(title, color = Color.White, fontSize = if (metrics.isCompact) 17.sp else 21.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.weight(1f))
-        if (!metrics.isCompact) Text("オフライン管理", color = Color.White, fontSize = 14.sp)
-    }
+    RegisterTopBarV141(
+        title = if (reportType == SettlementReportType.Z_SETTLEMENT) "Z精算・営業終了" else "X点検",
+        onBack = onClose,
+    )
 }
 
 @Composable
@@ -581,18 +659,15 @@ private fun SettlementBottomV030(
     onClose: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().height(metrics.bottomBarHeightDp.dp).background(Color.White)
+        Modifier.fillMaxWidth().height(metrics.bottomBarHeightDp.dp).background(RegisterSecondaryActionBarColorV159)
             .padding(horizontal = metrics.screenPaddingDp.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(metrics.panelGapDp.dp),
     ) {
-        OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f).fillMaxHeight()) {
-            Text("レジ管理へ戻る", fontWeight = FontWeight.Bold)
-        }
         Button(
             onClick = onPdfSave,
             enabled = pdfEnabled,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
             colors = ButtonDefaults.buttonColors(containerColor = SettlementBlueV030),
         ) {
             Text("最新の保存履歴をPDF保存", fontWeight = FontWeight.Bold)
