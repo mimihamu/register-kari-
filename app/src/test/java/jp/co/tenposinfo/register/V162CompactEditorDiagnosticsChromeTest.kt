@@ -28,7 +28,8 @@ class V162CompactEditorDiagnosticsChromeTest {
         val editor = src("MenuRevisionEditorActivity.kt")
         assertTrue(editor.contains("RegisterTopBarV141("))
         assertTrue(editor.contains("title = \"メニュー改定\""))
-        assertTrue(editor.contains("onBack = onClose"))
+        assertTrue(editor.contains("if (!threePanels && showEditor) showEditor = false"))
+        assertTrue(editor.contains("else protectEditorV215(onClose)"))
         assertTrue(editor.contains("\"一覧・比較\" else \"商品編集\""))
         assertFalse(editor.contains("private fun MrHeader("))
         assertTrue(editor.contains("fun businessDate(): LocalDate = BusinessDateResolver.current(db)"))
@@ -38,7 +39,7 @@ class V162CompactEditorDiagnosticsChromeTest {
     @Test fun emptyTaxRulesCannotCrashCycleAction() {
         val editor = src("MenuRevisionEditorActivity.kt")
         assertTrue(editor.contains("editable && rules.isNotEmpty()"))
-        assertTrue(editor.contains("if (rules.isNotEmpty()) taxKey = rules[(index + 1).mod(rules.size)].key"))
+        assertTrue(editor.contains("if (rules.isNotEmpty()) draft.value = draft.value.copy(taxKey = rules[(index + 1).mod(rules.size)].key)"))
     }
 
     @Test fun performanceDiagnosticsScrollAndAlwaysHaveBackAndRetest() {

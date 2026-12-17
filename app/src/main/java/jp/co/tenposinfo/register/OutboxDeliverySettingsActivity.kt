@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -89,6 +90,19 @@ private fun OutboxDeliverySettingsScreen(onClose: () -> Unit) {
     var status by remember { mutableStateOf(statusStore.load()) }
     var counts by remember { mutableStateOf(coordinator.currentCounts()) }
     var message by remember { mutableStateOf<String?>(null) }
+    fun deliveryDraftV216(): List<Any?> = listOf(enabled, treeUriText, destinationLabel, unmeteredOnly, failureNotifications)
+    var savedDeliveryV216 by remember { mutableStateOf(deliveryDraftV216()) }
+    val deliveryDirtyV216 = deliveryDraftV216() != savedDeliveryV216
+    val closeDeliveryV216 = rememberUnsavedSettingsExitV211(deliveryDirtyV216, onClose)
+    var showDeliveryDetailsV216 by remember { mutableStateOf(false) }
+    fun markDeliverySavedV216(saved: OutboxDeliverySettings) {
+        enabled = saved.enabled
+        treeUriText = saved.treeUri
+        destinationLabel = saved.destinationLabel
+        unmeteredOnly = saved.unmeteredNetworkOnly
+        failureNotifications = saved.failureNotificationsEnabled
+        savedDeliveryV216 = deliveryDraftV216()
+    }
     var permissionRevision by remember { mutableIntStateOf(0) }
     val notificationPermission = remember(permissionRevision) {
         PrinterNotificationPermissionStatus.read(appContext)
@@ -169,7 +183,7 @@ private fun OutboxDeliverySettingsScreen(onClose: () -> Unit) {
 
     Surface(Modifier.fillMaxSize(), color = OdsBackground) {
         Column(Modifier.fillMaxSize()) {
-            RegisterTopBarV141(title = "売上ジャーナル 外部自動送信", onBack = onClose)
+            RegisterTopBarV141(title = "売上ジャーナル 外部自動送信", onBack = closeDeliveryV216)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val compact = maxWidth < 980.dp
                 Column(
@@ -189,13 +203,13 @@ private fun OutboxDeliverySettingsScreen(onClose: () -> Unit) {
                             )
                             Text(
                                 when {
-                                    treeUriText == null -> "Google Drive・USB・端末フォルダから送信先を選択してください。"
-                                    destinationPermission -> "永続書込権限：有効"
-                                    else -> "永続書込権限：失効。送信先を選び直してください。"
+                                    treeUriText == null -> "送信先フォルダを選択してください"
+                                    destinationPermission -> "書き込み可能"
+                                    else -> "書き込み不可：送信先を選び直してください"
                                 },
                                 color = if (destinationPermission) OdsGreen else OdsRed,
                             )
-                            treeUriText?.let { Text(it, color = Color.DarkGray, fontSize = 12.sp) }
+                            if (showDeliveryDetailsV216) treeUriText?.let { Text(it, color = Color.DarkGray, fontSize = 12.sp) }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(
                                     onClick = { folderLauncher.launch(destinationUri) },
@@ -224,7 +238,7 @@ private fun OutboxDeliverySettingsScreen(onClose: () -> Unit) {
                                 Text(if (enabled) "外部自動送信：ON" else "外部自動送信：OFF", fontWeight = FontWeight.Bold)
                             }
                             Text(
-                                "売上確定後に生成したJSONを、フォルダー名／営業日／種別-番号.jsonの階層で保存します。外部送信に失敗しても売上、印刷、精算は巻き戻しません。",
+                                "送信に失敗しても売上は端末内に残ります。",
                                 color = Color.DarkGray,
                             )
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -234,8 +248,8 @@ private fun OutboxDeliverySettingsScreen(onClose: () -> Unit) {
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
-                            Text(
-                                "Google Driveを選ぶ場合はWi-Fi等で同期可能な状態が必要です。USB・端末フォルダではネットワーク条件をOFFにしてください。",
+                            if (showDeliveryDetailsV216 || unmeteredOnly) Text(
+                                "Google Driveはネット接続が必要です。USB・端末フォルダではネットワーク条件をOFFにしてください。",
                                 color = Color.DarkGray,
                                 fontSize = 13.sp,
                             )
@@ -270,12 +284,13 @@ private fun OutboxDeliverySettingsScreen(onClose: () -> Unit) {
                                         val draft = currentDraft(reportError = true) ?: return@Button
                                         val saved = store.save(draft)
                                         releasePreviousPermissionAfterSave(saved)
+                                        markDeliverySavedV216(saved)
                                         DriveOutboxScheduler.enqueueNow(appContext)
                                         refreshState("設定を保存し、送信処理を要求しました。")
                                     },
                                     enabled = enabled && destinationPermission,
                                     colors = ButtonDefaults.buttonColors(containerColor = OdsGreen),
-                                ) { Text("今すぐ送信") }
+                                ) { Text(if (deliveryDirtyV216) "保存して送信" else "今すぐ送信") }
                                 OutlinedButton(
                                     onClick = {
                                         val count = coordinator.retryFailed()
@@ -291,11 +306,18 @@ private fun OutboxDeliverySettingsScreen(onClose: () -> Unit) {
                         }
                     }
 
-                    OutboxDeliveryOperationsPanel(
-                        treeUriText = treeUriText,
-                        destinationPermission = destinationPermission,
-                        onChanged = { text -> refreshState(text) },
-                    )
+                    SimpleSettingsDetailsV199(showDeliveryDetailsV216) { showDeliveryDetailsV216 = !showDeliveryDetailsV216 }
+                    if (showDeliveryDetailsV216) {
+                        if (deliveryDirtyV216) {
+                            Text("詳細操作の前に送信設定を保存してください", color = OdsRed)
+                        } else {
+                            OutboxDeliveryOperationsPanel(
+                                treeUriText = treeUriText,
+                                destinationPermission = destinationPermission,
+                                onChanged = { text -> refreshState(text) },
+                            )
+                        }
+                    }
 
                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -345,25 +367,27 @@ private fun OutboxDeliverySettingsScreen(onClose: () -> Unit) {
                 }
             }
 
-            Row(
-                Modifier.fillMaxWidth().height(76.dp).background(RegisterSecondaryActionBarColorV159).padding(horizontal = 18.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                Modifier.fillMaxWidth().background(RegisterSecondaryActionBarColorV159).padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                if (deliveryDirtyV216) Text("未保存の変更があります", color = OdsRed)
                 message?.let {
-                    Spacer(Modifier.width(18.dp))
-                    Text(it, color = if (it.contains("エラー")) OdsRed else OdsGreen, fontWeight = FontWeight.Bold)
+                    Text(it, modifier = Modifier.fillMaxWidth().heightIn(max = 48.dp).verticalScroll(rememberScrollState()),
+                        color = if (it.startsWith("外部自動送信設定を保存") || it.startsWith("設定を保存し、") || it.startsWith("実行状態を更新")) OdsGreen else OdsNavy,
+                        fontWeight = FontWeight.Bold)
                 }
-                Spacer(Modifier.weight(1f))
                 Button(
                     onClick = {
                         val draft = currentDraft(reportError = true) ?: return@Button
                         val saved = store.save(draft)
                         releasePreviousPermissionAfterSave(saved)
+                        markDeliverySavedV216(saved)
                         DriveOutboxScheduler.ensurePeriodic(appContext)
                         if (saved.enabled) DriveOutboxScheduler.enqueueNow(appContext)
                         refreshState("外部自動送信設定を保存しました。")
                     },
-                    modifier = Modifier.width(260.dp).fillMaxHeight(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = OdsBlue),
                 ) { Text("設定を保存", fontWeight = FontWeight.Bold) }
             }

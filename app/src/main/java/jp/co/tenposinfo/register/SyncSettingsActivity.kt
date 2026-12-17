@@ -150,7 +150,7 @@ private fun SyncSettingsApp(onClose: () -> Unit) {
                                 },
                                 modifier = Modifier.fillMaxWidth().height(50.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = SyBlue),
-                            ) { Text("Google Driveの送信フォルダを選択") }
+                            ) { Text("送信先・送信状態") }
                             Spacer(Modifier.height(10.dp))
                             OutlinedButton(
                                 onClick = {
@@ -201,14 +201,6 @@ private fun SyncSettingsApp(onClose: () -> Unit) {
                                     Text(directStatus.lastMessage, fontSize = 12.sp)
                                 }
                             }
-                            Spacer(Modifier.height(10.dp))
-                            Button(
-                                onClick = {
-                                    context.startActivity(Intent(context, OutboxDeliverySettingsActivity::class.java))
-                                },
-                                modifier = Modifier.fillMaxWidth().height(50.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = SyBlue),
-                            ) { Text("送信運用・個別再試行の詳細") }
                             Spacer(Modifier.height(12.dp))
                             Text("端末内の送信準備フォルダ", fontWeight = FontWeight.Bold, color = SyNavy)
                             Text(store.stagingRoot().absolutePath, fontSize = 12.sp, color = Color.DarkGray)
